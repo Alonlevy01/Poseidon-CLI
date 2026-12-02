@@ -246,3 +246,13 @@ def test_goal_loop_plans_executes_enforces_verification_and_completes(tmp_path: 
     assert "greet.py" in res.modified_files
     assert res.all_edits_verified is True
     assert (tmp_path / "greet.py").exists()
+
+
+def test_goal_iteration_record_accepts_unverified_iteration_without_edits() -> None:
+    """An iteration that edits nothing reports edit_verified=None (regression for /goal crash)."""
+    from poseidon.core.goal import GoalIterationRecord
+
+    rec = GoalIterationRecord(
+        iteration=2, calls_made=8, status_signal="CONTINUE", edit_verified=None
+    )
+    assert rec.edit_verified is None

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextvars
 import time
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
@@ -367,13 +368,46 @@ def run_agent_loop(
                 tc.name in PARALLEL_SAFE_TOOLS for tc in response.tool_calls
             )
             if can_parallelize:
+                # Each parallel read-only tool runs inside its own Respan @tool span. Every
+                # worker thread gets a copy of the current context so its span attaches to
+                # this trace (threads do not inherit contextvars on their own).
+                parallel_store: dict[int, Any] = {}
+
+                def _invoke_tool_parallel(
+                    store: dict[int, Any],
+                    slot: int,
+                    tool_call_id: str,
+                    tool_name: str,
+                    arguments: str,
+                ) -> dict[str, Any]:
+                    exec_res = registry.execute(tool_name, arguments)
+                    store[slot] = exec_res
+                    return {
+                        "tool_call_id": tool_call_id,
+                        "tool_name": exec_res.tool_name,
+                        "ok": exec_res.ok,
+                        "summary": exec_res.summary,
+                        "output_preview": exec_res.output[:2000],
+                    }
+
                 with ThreadPoolExecutor(max_workers=min(4, len(response.tool_calls))) as pool:
-                    parallel_results = list(
-                        pool.map(
-                            lambda tc_item: registry.execute(tc_item.name, tc_item.arguments),
-                            response.tool_calls,
+                    futures = [
+                        pool.submit(
+                            contextvars.copy_context().run,
+                            active_tracer.run_tool_call,
+                            tc_item.name,
+                            _invoke_tool_parallel,
+                            parallel_store,
+                            slot,
+                            tc_item.id,
+                            tc_item.name,
+                            tc_item.arguments,
                         )
-                    )
+                        for slot, tc_item in enumerate(response.tool_calls)
+                    ]
+                    for fut in futures:
+                        fut.result()
+                parallel_results = [parallel_store[i] for i in range(len(response.tool_calls))]
                 for tc, tool_res in zip(response.tool_calls, parallel_results, strict=True):
                     for mod_file in tool_res.modified_files:
                         if mod_file not in modified_files:

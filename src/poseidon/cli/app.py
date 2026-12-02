@@ -657,6 +657,35 @@ def doctor(
     console.print(tbl)
 
 
+# Repo root (src/poseidon/cli/app.py -> repo). Equals /app inside the Docker image, so the
+# benchmark defaults work both natively and in containers.
+_PROJECT_ROOT = Path(__file__).resolve().parents[3]
+_ACCEPTANCE_DIR = _PROJECT_ROOT / "acceptance_tests"
+
+def _read_piped_stdin(wait_seconds: float = 2.0) -> str:
+    """Return text piped into stdin (e.g. `git diff | poseidon -p ...`), or "" if none.
+
+    select() only supports sockets on Windows, so pipes are read on a daemon thread
+    with a short wait instead; this never blocks when stdin is an idle pipe.
+    """
+    stream = sys.stdin
+    if stream is None or stream.isatty():
+        return ""
+    if sys.platform != "win32":
+        import select
+
+        ready, _, _ = select.select([stream], [], [], 0.05)
+        return stream.read().strip() if ready else ""
+
+    import threading
+
+    chunks: list[str] = []
+    reader = threading.Thread(target=lambda: chunks.append(stream.read()), daemon=True)
+    reader.start()
+    reader.join(wait_seconds)
+    return chunks[0].strip() if chunks else ""
+
+
 def _run_headless_print(
     *,
     workspace: Path,
@@ -676,16 +705,9 @@ def _run_headless_print(
     call_limit = max_calls if max_calls is not None else user_cfg.max_calls
 
     full_prompt = prompt.strip()
-    if not sys.stdin.isatty():
-        import select
-
-        ready, _, _ = select.select([sys.stdin], [], [], 0.05)
-        if ready:
-            piped = sys.stdin.read().strip()
-            if piped:
-                full_prompt = (
-                    f"{full_prompt}\n\n---\nPiped stdin input:\n```\n{piped[:12000]}\n```"
-                )
+    piped = _read_piped_stdin()
+    if piped:
+        full_prompt = f"{full_prompt}\n\n---\nPiped stdin input:\n```\n{piped[:12000]}\n```"
 
     tool_state = ToolSessionState()
     mention = expand_file_mentions(full_prompt, guard, tool_state)
@@ -1207,14 +1229,14 @@ def compare_models(
             "--base-workspace",
             help="Clean base revision folder copied for each model run.",
         ),
-    ] = Path("/app/benchmarks/m5_base"),
+    ] = _PROJECT_ROOT / "benchmarks" / "m5_base",
     acceptance_test: Annotated[
         Path,
         typer.Option(
             "--acceptance-test",
             help="Hidden acceptance test file (outside demo_workspace and search index).",
         ),
-    ] = Path("/app/acceptance_tests/test_exclude_acceptance.py"),
+    ] = _PROJECT_ROOT / "acceptance_tests" / "test_exclude_acceptance.py",
     max_calls: Annotated[
         int,
         typer.Option("--max-calls", help="Identical model-call limit for both models."),
@@ -1326,7 +1348,7 @@ def benchmark_challenge(
     base_workspace: Annotated[
         Path,
         typer.Option("--base-workspace", help="Clean base revision folder."),
-    ] = Path("/app/benchmarks/m5_base"),
+    ] = _PROJECT_ROOT / "benchmarks" / "m5_base",
     max_calls: Annotated[
         int,
         typer.Option("--max-calls", help="Identical call limit for every run."),
@@ -1357,8 +1379,8 @@ def benchmark_challenge(
             client=client,
             model=chosen_model,
             base_workspace=base_workspace,
-            exclude_acceptance_path=Path("/app/acceptance_tests/test_exclude_acceptance.py"),
-            min_amount_acceptance_path=Path("/app/acceptance_tests/test_min_amount_heldout.py"),
+            exclude_acceptance_path=_ACCEPTANCE_DIR / "test_exclude_acceptance.py",
+            min_amount_acceptance_path=_ACCEPTANCE_DIR / "test_min_amount_heldout.py",
             test_runner=test_runner,
             max_calls=max_calls,
             tracer=tracer,
@@ -2291,6 +2313,10 @@ def _start_interactive_session(
                         on_tool_result=_cli_on_tool,
                         on_test_result=_render_test_result,
                     )
+                    # Count the whole /goal run in the session /cost telemetry
+                    sess_turns += 1
+                    sess_total_tok += gres.total_tokens
+                    sess_cost_usd += gres.total_cost_usd
                     session_store.save(
                         session_id=session_id,
                         model=chosen_model,

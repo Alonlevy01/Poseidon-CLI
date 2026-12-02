@@ -317,3 +317,41 @@ def test_agent_marks_edit_unverified_on_timeout(tmp_path: Path) -> None:
 
     assert result.edit_verified is False
     assert "timed out after 5s" in result.stop_reason
+
+
+class RecordingTracer(PoseidonTracer):
+    """Tracer stub that records every tool span name (no network)."""
+
+    def __init__(self) -> None:
+        super().__init__(enabled=False)
+        self.tool_spans: list[str] = []
+
+    def run_tool_call(self, tool_name, fn, /, *args, **kwargs):  # type: ignore[override]
+        self.tool_spans.append(tool_name)
+        return fn(*args, **kwargs)
+
+
+def test_parallel_read_only_tool_calls_are_each_traced(tmp_path: Path) -> None:
+    """Regression: tools run in parallel must still get their own Respan tool spans."""
+    guard = WorkspaceGuard(tmp_path)
+    guard.write_text("a.py", "x = 1\n")
+    guard.write_text("b.py", "y = 2\n")
+    registry = ToolRegistry()
+    register_core_tools(registry=registry, workspace=guard, state=ToolSessionState())
+    client = ScriptedToolClient(
+        [
+            _resp(
+                tool_calls=[
+                    ToolCall(id="c1", name="read_file", arguments=json.dumps({"path": "a.py"})),
+                    ToolCall(id="c2", name="read_file", arguments=json.dumps({"path": "b.py"})),
+                ]
+            ),
+            _resp(content="done"),
+        ]
+    )
+    tracer = RecordingTracer()
+    result = run_agent_loop(
+        client=client, registry=registry, model="m", user_prompt="read both", tracer=tracer
+    )
+    assert tracer.tool_spans == ["read_file", "read_file"]
+    assert [e.tool_name for e in result.tool_events] == ["read_file", "read_file"]

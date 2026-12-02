@@ -32,7 +32,8 @@ class GoalIterationRecord(BaseModel):
     calls_made: int
     status_signal: str
     modified_files: list[str] = Field(default_factory=list)
-    edit_verified: bool = True
+    # None when the iteration made no edits (nothing to verify)
+    edit_verified: bool | None = None
     summary: str = ""
     elapsed_seconds: float = 0.0
     total_tokens: int = 0
@@ -253,7 +254,7 @@ def run_goal_loop(
         else:
             stagnant_streak = 0
 
-    all_verified = all(it.edit_verified for it in iterations if it.modified_files)
+    all_verified = all(it.edit_verified is True for it in iterations if it.modified_files)
     return GoalRunResult(
         objective=objective,
         model=model,
