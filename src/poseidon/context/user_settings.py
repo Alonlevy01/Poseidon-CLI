@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 from pathlib import Path
 from typing import Any
@@ -25,8 +26,8 @@ class UserSettings(BaseModel):
     web_tools_enabled: bool = True
     goal_max_iterations: int = Field(default=5, ge=1, le=15)
     auto_close_seconds: int = Field(default=8, ge=0, le=3600)
-    ollama_base_url: str = "http://host.docker.internal:11434/v1"
-    lmstudio_base_url: str = "http://host.docker.internal:1234/v1"
+    ollama_base_url: str = Field(default_factory=lambda: os.environ.get("OLLAMA_BASE_URL", "http://localhost:11434/v1"))
+    lmstudio_base_url: str = Field(default_factory=lambda: os.environ.get("LMSTUDIO_BASE_URL", "http://127.0.0.1:8080/v1"))
 
 
 class UserSettingsStore:
