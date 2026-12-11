@@ -355,3 +355,77 @@ def test_parallel_read_only_tool_calls_are_each_traced(tmp_path: Path) -> None:
     )
     assert tracer.tool_spans == ["read_file", "read_file"]
     assert [e.tool_name for e in result.tool_events] == ["read_file", "read_file"]
+
+
+def test_agent_loop_keeps_history_append_only_below_auto_compact_threshold(tmp_path: Path) -> None:
+    """Below the threshold every call must see the previous call's messages unchanged, so the
+    prompt prefix stays byte-identical and provider/local prompt caches keep hitting."""
+    guard = WorkspaceGuard(tmp_path)
+    guard.write_text(
+        "big.py", "".join(f"value_{i} = {i}  # padding padding padding\n" for i in range(80))
+    )
+
+    registry = ToolRegistry()
+    register_core_tools(registry=registry, workspace=guard, state=ToolSessionState())
+
+    reads = [
+        _resp(
+            tool_calls=[
+                ToolCall(id=f"call_{i}", name="read_file", arguments=json.dumps({"path": "big.py"}))
+            ]
+        )
+        for i in range(6)
+    ]
+    client = ScriptedToolClient([*reads, _resp(content="Done.")])
+
+    result = run_agent_loop(
+        client=client,
+        registry=registry,
+        model="nvidia/nemotron-3.5-super-vl:free",
+        user_prompt="Read big.py a few times.",
+        max_calls=10,
+        tracer=PoseidonTracer(enabled=False),
+    )
+
+    assert result.calls_made == 7
+    assert result.estimated_tokens_saved == 0
+    for prev, cur in zip(client.received_messages, client.received_messages[1:], strict=False):
+        assert cur[: len(prev)] == prev  # append-only: earlier messages never rewritten
+    tool_msgs = [m for m in client.received_messages[-1] if m.get("role") == "tool"]
+    assert len(tool_msgs) == 6
+    assert not any(str(m["content"]).startswith("[masked ") for m in tool_msgs)
+
+
+def test_agent_loop_masks_once_the_auto_compact_threshold_is_exceeded(tmp_path: Path) -> None:
+    guard = WorkspaceGuard(tmp_path)
+    guard.write_text(
+        "big.py", "".join(f"value_{i} = {i}  # padding padding padding\n" for i in range(80))
+    )
+
+    registry = ToolRegistry()
+    register_core_tools(registry=registry, workspace=guard, state=ToolSessionState())
+
+    reads = [
+        _resp(
+            tool_calls=[
+                ToolCall(id=f"call_{i}", name="read_file", arguments=json.dumps({"path": "big.py"}))
+            ]
+        )
+        for i in range(6)
+    ]
+    client = ScriptedToolClient([*reads, _resp(content="Done.")])
+
+    result = run_agent_loop(
+        client=client,
+        registry=registry,
+        model="nvidia/nemotron-3.5-super-vl:free",
+        user_prompt="Read big.py a few times.",
+        max_calls=10,
+        tracer=PoseidonTracer(enabled=False),
+        auto_compact_tokens=1_000,
+    )
+
+    assert result.estimated_tokens_saved > 0
+    tool_msgs = [m for m in client.received_messages[-1] if m.get("role") == "tool"]
+    assert any(str(m["content"]).startswith("[masked ") for m in tool_msgs)
+    assert not any(str(m["content"]).startswith("[masked ") for m in tool_msgs[-4:])

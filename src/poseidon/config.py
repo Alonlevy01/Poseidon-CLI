@@ -60,6 +60,11 @@ class Settings(BaseSettings):
         default=15,
         alias="POSEIDON_TEST_TIMEOUT",
     )
+    auto_compact_tokens: int = Field(
+        default=32_000,
+        alias="POSEIDON_AUTO_COMPACT_TOKENS",
+        description="Estimated context size that triggers automatic observation masking (0 = off).",
+    )
     sandbox_image: str = Field(
         default="poseidon-sandbox:dev",
         alias="POSEIDON_SANDBOX_IMAGE",

@@ -2113,6 +2113,7 @@ def create_web_app(
                         on_test_result=_on_test,
                         system_prompt=sys_prompt,
                         user_images=all_images or None,
+                        auto_compact_tokens=ctx.settings.auto_compact_tokens,
                     )
                     ctx.record_usage(
                         prompt_tokens=res.usage.prompt_tokens,

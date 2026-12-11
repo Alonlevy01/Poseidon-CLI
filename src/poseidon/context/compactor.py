@@ -8,9 +8,16 @@ history, and the latest K observations cuts token usage without lossy LLM summar
 
 from __future__ import annotations
 
+import json
 from typing import Any
 
 from pydantic import BaseModel
+
+# Automatic masking only starts once the conversation is estimated to exceed this many tokens.
+# Below it the message list is append-only, so the prompt prefix stays byte-identical between
+# calls and provider prompt caches (Anthropic/OpenAI/OpenRouter, llama.cpp-style local servers)
+# keep hitting. Override with POSEIDON_AUTO_COMPACT_TOKENS; 0 disables automatic masking.
+DEFAULT_AUTO_COMPACT_TOKENS = 32_000
 
 
 class CompactionStats(BaseModel):
@@ -68,3 +75,46 @@ def compact_messages(
         chars_saved=chars_saved,
         estimated_tokens_saved=chars_saved // 4,
     )
+
+
+def estimate_context_tokens(messages: list[dict[str, Any]]) -> int:
+    """Rough token estimate (chars / 4) of message text and tool-call arguments."""
+    chars = 0
+    for m in messages:
+        content = m.get("content")
+        if isinstance(content, list):
+            chars += sum(
+                len(str(part.get("text") or "")) for part in content if isinstance(part, dict)
+            )
+        else:
+            chars += len(str(content or ""))
+        if m.get("tool_calls"):
+            chars += len(json.dumps(m["tool_calls"], default=str))
+    return chars // 4
+
+
+def auto_compact_messages(
+    messages: list[dict[str, Any]],
+    *,
+    threshold_tokens: int = DEFAULT_AUTO_COMPACT_TOKENS,
+    keep_recent_tool_outputs: int = 4,
+    min_chars_to_mask: int = 600,
+) -> CompactionStats | None:
+    """Cache-friendly automatic masking for the agent loop.
+
+    Does nothing while the conversation is under `threshold_tokens`, so earlier messages are
+    never rewritten between calls. Once over the threshold, masks every older bulky tool output
+    in one pass (in place), which drops the context well below the threshold again. The prompt
+    prefix therefore changes only at these occasional compaction points instead of on every call.
+
+    Returns the compaction stats, or None when no compaction ran.
+    """
+    if threshold_tokens <= 0 or estimate_context_tokens(messages) < threshold_tokens:
+        return None
+    _, stats = compact_messages(
+        messages,
+        keep_recent_tool_outputs=keep_recent_tool_outputs,
+        min_chars_to_mask=min_chars_to_mask,
+        in_place=True,
+    )
+    return stats

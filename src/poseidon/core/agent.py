@@ -11,7 +11,7 @@ from typing import Any, Protocol
 
 from pydantic import BaseModel, Field
 
-from poseidon.context.compactor import compact_messages
+from poseidon.context.compactor import DEFAULT_AUTO_COMPACT_TOKENS, auto_compact_messages
 from poseidon.llm.openrouter import ChatResponse, TokenUsage
 from poseidon.observability.respan import PoseidonTracer
 from poseidon.sandbox.docker_runner import TestRunner, TestRunResult
@@ -149,6 +149,7 @@ def run_agent_loop(
     on_test_result: Callable[[TestRunResult], None] | None = None,
     system_prompt: str = AGENT_SYSTEM_PROMPT,
     user_images: list[dict[str, str]] | None = None,
+    auto_compact_tokens: int = DEFAULT_AUTO_COMPACT_TOKENS,
 ) -> AgentRunResult:
     """Run the tool-calling loop with call limits, test verification, and Respan tracing."""
     if max_calls < 1:
@@ -264,14 +265,17 @@ def run_agent_loop(
             if on_model_call is not None:
                 on_model_call(calls_made, call_limit)
 
-            # Automatically mask stale bulky tool outputs while keeping recent 4 verbatim
-            _, compact_stats = compact_messages(
+            # Mask stale bulky tool outputs (keeping the recent 4 verbatim) only once the context
+            # passes the threshold, so the prompt prefix stays stable and prompt caches keep
+            # hitting.
+            compact_stats = auto_compact_messages(
                 messages,
+                threshold_tokens=auto_compact_tokens,
                 keep_recent_tool_outputs=4,
                 min_chars_to_mask=600,
-                in_place=True,
             )
-            total_tokens_saved += compact_stats.estimated_tokens_saved
+            if compact_stats is not None:
+                total_tokens_saved += compact_stats.estimated_tokens_saved
 
             active_tracer.run_model_call(
                 "openrouter_chat_completion",

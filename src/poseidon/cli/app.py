@@ -409,6 +409,7 @@ def _run_agent_with_ui(
             on_test_result=_render_test_result,
             system_prompt=sys_prompt,
             user_images=user_images,
+            auto_compact_tokens=settings.auto_compact_tokens,
         )
     finally:
         mcp_manager.close()

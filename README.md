@@ -71,7 +71,7 @@ flowchart LR
 - **Reliability & Context Engineering:**
   - Atomic unified diffs with SHA-256 stale-file checks, read-before-edit enforcement, and surrounding-line mismatch recovery.
   - **Python AST + Ruff `F821–F823` Preflight Guard** blocking syntax errors before disk write and surfacing undefined names / missing imports before running container tests.
-  - **Deterministic Observation Masking** (`/compact` + automatic in loop) and **Pre-Edit Workspace Checkpoints** (`/undo`, `/checkpoints`).
+  - **Deterministic Observation Masking** (`/compact` + automatic in loop once the context passes `POSEIDON_AUTO_COMPACT_TOKENS`, default 32K, so the prompt prefix stays cache-stable between compactions) and **Pre-Edit Workspace Checkpoints** (`/undo`, `/checkpoints`).
   - **Persistent Global & Workspace Custom `/Commands`** (`~/.poseidon_secrets/commands/*.md` & `.poseidon/commands/*.md`).
 
 ---

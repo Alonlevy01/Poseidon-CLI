@@ -3,7 +3,11 @@
 from pathlib import Path
 
 from poseidon.context.checkpoints import WorkspaceCheckpointManager
-from poseidon.context.compactor import compact_messages
+from poseidon.context.compactor import (
+    auto_compact_messages,
+    compact_messages,
+    estimate_context_tokens,
+)
 from poseidon.workspace import WorkspaceGuard
 
 
@@ -67,3 +71,46 @@ def test_workspace_checkpoints_undo_edits_and_deletes_created_files(tmp_path: Pa
     # Undo on empty stack -> safe no-op
     cp0, actions0 = mgr.undo()
     assert cp0 is None and actions0 == []
+
+
+def _bulky_tool_conversation(n_tools: int, chars: int = 2000) -> list[dict]:
+    msgs: list[dict] = [
+        {"role": "system", "content": "System prompt"},
+        {"role": "user", "content": "Fix the bug"},
+    ]
+    for i in range(n_tools):
+        msgs.append({"role": "assistant", "content": None, "tool_calls": [{"id": str(i)}]})
+        msgs.append(
+            {"role": "tool", "tool_call_id": str(i), "name": "read_file", "content": "x" * chars}
+        )
+    return msgs
+
+
+def test_auto_compaction_is_a_noop_below_threshold_so_prefix_stays_stable() -> None:
+    messages = _bulky_tool_conversation(n_tools=8)  # ~4K estimated tokens
+    before = [dict(m) for m in messages]
+
+    stats = auto_compact_messages(messages, threshold_tokens=32_000)
+
+    assert stats is None
+    assert messages == before  # nothing rewritten -> prompt caches keep hitting
+
+
+def test_auto_compaction_masks_older_outputs_in_one_pass_once_over_threshold() -> None:
+    messages = _bulky_tool_conversation(n_tools=8)
+    assert estimate_context_tokens(messages) > 3_000
+
+    stats = auto_compact_messages(messages, threshold_tokens=3_000, keep_recent_tool_outputs=4)
+
+    assert stats is not None and stats.masked_count == 4
+    tool_contents = [m["content"] for m in messages if m["role"] == "tool"]
+    assert all(c.startswith("[masked previous read_file output:") for c in tool_contents[:4])
+    assert all(c == "x" * 2000 for c in tool_contents[4:])
+    # One pass drops the context back under the threshold, so the next call does not re-mask
+    assert estimate_context_tokens(messages) < 3_000
+    assert auto_compact_messages(messages, threshold_tokens=3_000) is None
+
+
+def test_auto_compaction_threshold_zero_disables_it() -> None:
+    messages = _bulky_tool_conversation(n_tools=8)
+    assert auto_compact_messages(messages, threshold_tokens=0) is None
