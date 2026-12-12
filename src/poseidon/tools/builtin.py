@@ -29,6 +29,26 @@ from poseidon.tools.registry import (
 from poseidon.workspace import WorkspaceGuard
 
 
+MAX_LIST_FILES = 400
+MAX_READ_FILE_LINES = 600
+MAX_TOOL_OUTPUT_BYTES = 20480
+
+
+def _truncate_lines(lines: list[str], *, max_lines: int, max_bytes: int, hint: str) -> str:
+    """Cap tool output by both line count and UTF-8 byte size to protect local model context."""
+    kept: list[str] = []
+    total_bytes = 0
+    for line in lines:
+        line_bytes = len(line.encode("utf-8")) + 1
+        if len(kept) >= max_lines or (kept and total_bytes + line_bytes > max_bytes):
+            remaining = len(lines) - len(kept)
+            kept.append(f"... [truncated {remaining} more line(s); {hint}]")
+            break
+        kept.append(line)
+        total_bytes += line_bytes
+    return "\n".join(kept)
+
+
 def _format_numbered_lines(content: str) -> str:
     """Add 1-based line numbers to file text to help models generate accurate unified diffs."""
     return "\n".join(f"{idx:4d} | {line}" for idx, line in enumerate(content.splitlines(), start=1))
@@ -89,10 +109,16 @@ def register_core_tools(
                 output="No files found in workspace.",
                 summary="0 files",
             )
+        output = _truncate_lines(
+            files,
+            max_lines=MAX_LIST_FILES,
+            max_bytes=MAX_TOOL_OUTPUT_BYTES,
+            hint="pass subdir=... to inspect a specific folder",
+        )
         return ToolExecutionResult(
             tool_name="list_files",
             ok=True,
-            output="\n".join(files),
+            output=output,
             summary=f"{len(files)} file(s)",
         )
 
@@ -100,8 +126,15 @@ def register_core_tools(
         rel_path = str(args["path"]).strip()
         content = workspace.read_text(rel_path)
         state.read_hashes[rel_path] = sha256_text(content)
-        line_count = len(content.splitlines())
-        numbered = _format_numbered_lines(content)
+        lines = content.splitlines()
+        line_count = len(lines)
+        numbered_lines = [f"{idx:4d} | {line}" for idx, line in enumerate(lines, start=1)]
+        numbered = _truncate_lines(
+            numbered_lines,
+            max_lines=MAX_READ_FILE_LINES,
+            max_bytes=MAX_TOOL_OUTPUT_BYTES,
+            hint="use read_lines(path, start_line, end_line) to inspect the rest",
+        )
         return ToolExecutionResult(
             tool_name="read_file",
             ok=True,

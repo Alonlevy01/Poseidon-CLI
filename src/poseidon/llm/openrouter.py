@@ -496,11 +496,14 @@ class OpenRouterClient:
             "Authorization": f"Bearer {api_key}",
             "Content-Type": "application/json",
         }
+        is_local_provider = provider in {"ollama", "lmstudio", "local"}
         payload: dict[str, Any] = {
             "model": target_model,
             "messages": messages,
             "temperature": temperature,
         }
+        if is_local_provider:
+            payload["max_tokens"] = 8192
         if tools:
             payload["tools"] = tools
             payload["tool_choice"] = tool_choice or "auto"
@@ -520,6 +523,7 @@ class OpenRouterClient:
                                 requested_model=full_model,
                                 tools=tools,
                                 elapsed=time.perf_counter() - started,
+                                is_local=is_local_provider,
                             )
                         return consume_openai_sse_lines(
                             resp.iter_lines(),
@@ -531,7 +535,7 @@ class OpenRouterClient:
         except httpx.HTTPError as exc:
             hint = (
                 " Is your local server running with network access enabled?"
-                if provider in {"ollama", "lmstudio"}
+                if is_local_provider
                 else ""
             )
             raise OpenRouterError(
@@ -544,7 +548,7 @@ class OpenRouterClient:
             requested_model=full_model,
             tools=tools,
             elapsed=elapsed,
-            is_local=provider in {"ollama", "lmstudio"},
+            is_local=is_local_provider,
         )
 
     def _anthropic_completion(
@@ -820,11 +824,15 @@ def _extract_error_detail(response: httpx.Response) -> str:
     """Safely extract an error message from a provider error payload."""
     try:
         body = response.json()
-        err = body.get("error")
-        if isinstance(err, dict):
-            return str(err.get("message") or err)
-        if err:
-            return str(err)
+        if isinstance(body, dict):
+            err = body.get("error")
+            if isinstance(err, dict):
+                return str(err.get("message") or err)
+            if err:
+                return str(err)
+            for key in ("message", "detail"):
+                if body.get(key):
+                    return str(body[key])
     except ValueError:
         pass
-    return response.text[:300].strip() or "Unknown error"
+    return response.text[:300].strip() or f"HTTP {response.status_code} (empty body)"
