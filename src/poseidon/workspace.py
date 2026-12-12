@@ -15,6 +15,7 @@ EXCLUDED_DIRS: frozenset[str] = frozenset(
         "env",
         "node_modules",
         "vendor",
+        "third_party",
         "site-packages",
         "__pycache__",
         ".pytest_cache",
