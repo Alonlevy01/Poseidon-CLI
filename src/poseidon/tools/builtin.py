@@ -28,7 +28,6 @@ from poseidon.tools.registry import (
 )
 from poseidon.workspace import WorkspaceGuard
 
-
 MAX_LIST_FILES = 400
 MAX_READ_FILE_LINES = 600
 MAX_TOOL_OUTPUT_BYTES = 20480

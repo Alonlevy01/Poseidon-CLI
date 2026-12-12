@@ -502,8 +502,8 @@ class OpenRouterClient:
             "messages": messages,
             "temperature": temperature,
         }
-        if is_local_provider:
-            payload["max_tokens"] = 8192
+        if is_local_provider and self._settings.local_max_tokens > 0:
+            payload["max_tokens"] = self._settings.local_max_tokens
         if tools:
             payload["tools"] = tools
             payload["tool_choice"] = tool_choice or "auto"
@@ -514,6 +514,7 @@ class OpenRouterClient:
             with httpx.Client(timeout=self._settings.request_timeout_seconds) as client:
                 if on_token is not None:
                     payload["stream"] = True
+                    payload["stream_options"] = {"include_usage": True}
                     with client.stream("POST", url, headers=headers, json=payload) as resp:
                         if resp.status_code >= 400:
                             resp.read()

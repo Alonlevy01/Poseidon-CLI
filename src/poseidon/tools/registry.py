@@ -14,7 +14,6 @@ from poseidon.privacy import redact_secrets
 from poseidon.sandbox.docker_runner import TestRunResult
 from poseidon.workspace import WorkspaceSecurityError
 
-
 MAX_TOOL_OUTPUT_BYTES = 20480
 
 
@@ -26,7 +25,8 @@ def _cap_tool_output(text: str, max_bytes: int = MAX_TOOL_OUTPUT_BYTES) -> tuple
     truncated = raw[:max_bytes].decode("utf-8", errors="ignore").rstrip()
     omitted_kb = (len(raw) - max_bytes) / 1024.0
     return (
-        f"{truncated}\n... [output truncated by {omitted_kb:.1f} KiB; narrow your query or use read_lines]",
+        f"{truncated}\n"
+        f"... [output truncated by {omitted_kb:.1f} KiB; narrow your query or use read_lines]",
         True,
     )
 

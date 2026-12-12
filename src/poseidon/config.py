@@ -53,8 +53,13 @@ class Settings(BaseSettings):
         alias="POSEIDON_DEFAULT_MODEL",
     )
     default_max_calls: int = Field(
-        default=8,
+        default=16,
         alias="POSEIDON_MAX_CALLS",
+    )
+    local_max_tokens: int = Field(
+        default=8192,
+        alias="POSEIDON_LOCAL_MAX_TOKENS",
+        description="Default max_tokens cap for local OpenAI-compatible models (0 = omit).",
     )
     default_test_timeout: int = Field(
         default=15,

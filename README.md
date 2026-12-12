@@ -62,7 +62,7 @@ flowchart LR
   - **`Ctrl+K`** fuzzy command & file palette, **`@file`** & **`@image.png`** mentions with fuzzy `@` picker, **Split / Unified Diff** approval cards, **Prompt History (`↑`/`↓`)**, **Clipboard Screenshot Paste (`Ctrl+V`)** for vision models, and a **Centered 5-Tab Settings Modal**.
 - **6 AI Providers (Cloud + Local AI):**
   - **OpenRouter** (default free model `nvidia/nemotron-3.5-super-vl:free` + live catalog browser in Settings)
-  - **Local AI (Zero API Key):** **Ollama** (`ollama:<model>`), **LM Studio** (`lmstudio:<model>`), and **any generic OpenAI-compatible local server** (`local:<model>` via `LOCAL_AI_BASE_URL` for `llama.cpp`, `vLLM`, `Jan`, `LocalAI`) with live `localhost` auto-discovery.
+  - **Local AI (Zero API Key):** **Ollama** (`ollama:<model>`), **LM Studio** (`lmstudio:<model>`), and **any generic OpenAI-compatible local server** (`local:<model>` via `LOCAL_AI_BASE_URL` for `MyQwenEngine`, `llama.cpp`, `vLLM`, `Jan`, `LocalAI`) with live `localhost` auto-discovery and configurable `POSEIDON_LOCAL_MAX_TOKENS` (default `8192`) to prevent runaway loops.
   - **Direct Cloud BYOK & OS Keyring:** **Anthropic Claude**, **Google Gemini**, **OpenAI GPT**, and **OpenRouter** — keys are resolved automatically from your **OS Keyring** (Windows Credential Manager / macOS Keychain / Linux SecretService) or `.env`, and you can switch which key is active anytime via `/key <provider> use <target|env|auto>`.
 - **Fast Multi-Language Navigation & Execution:**
   - **Parallel Read-Only Tools** execute concurrent file/search/symbol calls in one turn while keeping edits & tests sequential and atomic.
@@ -71,7 +71,7 @@ flowchart LR
 - **Reliability & Context Engineering:**
   - Atomic unified diffs with SHA-256 stale-file checks, read-before-edit enforcement, and surrounding-line mismatch recovery.
   - **Python AST + Ruff `F821–F823` Preflight Guard** blocking syntax errors before disk write and surfacing undefined names / missing imports before running container tests.
-  - **Deterministic Observation Masking** (`/compact` + automatic in loop once the context passes `POSEIDON_AUTO_COMPACT_TOKENS`, default 32K, so the prompt prefix stays cache-stable between compactions) and **Pre-Edit Workspace Checkpoints** (`/undo`, `/checkpoints`).
+  - **Deterministic Observation Masking & Universal Tool Output Cap:** Automatic observation masking (`POSEIDON_AUTO_COMPACT_TOKENS`, default `32K`) preserves KV prefix caches between compactions, while a universal **`20 KB` tool output cap** in `ToolRegistry` (plus `third_party/` exclusion in `WorkspaceGuard`) prevents large file/search dumps from flooding local model context. Includes **Pre-Edit Workspace Checkpoints** (`/undo`, `/checkpoints`).
   - **Persistent Global & Workspace Custom `/Commands`** (`~/.poseidon_secrets/commands/*.md` & `.poseidon/commands/*.md`).
 
 ---
