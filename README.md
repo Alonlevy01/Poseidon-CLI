@@ -1,14 +1,33 @@
 <p align="center">
-  <img src="docs/assets/poseidon-logo.svg" alt="Poseidon-CLI Logo" width="520" />
+  <img src="desktop/src-tauri/icons/icon.png" alt="Poseidon Icon" width="112" />
+</p>
+
+<h1 align="center">POSEIDON</h1>
+
+<p align="center">
+  <strong>One AI coding engine — three native surfaces: Windows Desktop App, Web Workbench, and Terminal CLI.</strong>
 </p>
 
 <p align="center">
-  <strong>A native, multi-provider Python coding agent harness</strong> with an interactive Terminal CLI (<code>poseidon</code>), an Abyssal-Ocean Web Workbench (<code>http://localhost:2701</code>), SSE token streaming, parallel read-only tools, Tree-sitter multi-language symbol outlines, outbound secret redaction, atomic unified diffs, AST + Ruff preflight validation, local ONNX semantic code search, isolated <code>--network none</code> Docker test/command sandboxing, autonomous <code>/goal</code> execution, plugins, MCP, Local AI (Ollama / LM Studio), and multimodal vision support.
+  <img src="https://img.shields.io/badge/Python-3.12%2B-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python 3.12+" />
+  <img src="https://img.shields.io/badge/Desktop-Tauri%20v2%20%2B%20React%2019-22D3EE?style=flat-square&logo=tauri&logoColor=white" alt="Tauri v2 + React 19" />
+  <img src="https://img.shields.io/badge/Local%20AI-MyQwenEngine%20%C2%B7%20Ollama%20%C2%B7%20LM%20Studio-10B981?style=flat-square" alt="Local AI" />
+  <img src="https://img.shields.io/badge/MCP-stdio%20%C2%B7%20HTTP%20%C2%B7%20SSE-F59E0B?style=flat-square" alt="MCP stdio HTTP SSE" />
 </p>
 
 <p align="center">
-  <img src="docs/assets/poseidon-webui.png" alt="Poseidon Web Workbench Screenshot" width="880" />
+  Built for precision hard-surface coding workflows with <strong>zero overhead on local inference engines</strong> (such as <code>MyQwenEngine</code> Qwen4-35B-A3B), native thinking-effort streaming, hybrid BM25 + dense RRF search, deterministic zero-LLM AST call graphs, opt-in post-edit code review, atomic unified diffs, and disposable <code>--network none</code> Docker test sandboxing.
 </p>
+
+---
+
+## Three Surfaces, One Engine
+
+| Surface | Launch | Highlights |
+| --- | --- | --- |
+| **Native Windows Desktop** | `Poseidon.exe` (`desktop/`) | Standalone Tauri v2 + WebView2 `.exe` (~2.8 MiB NSIS installer), frameless native titlebar, auto-managed hidden `127.0.0.1` Python sidecar with Windows Job Object cleanup, native folder picker + last-workspace launcher |
+| **Web Workbench** | `poseidon ui` (`:2701`) | Serves the **exact same React + TypeScript + Tailwind v4 workbench** as Desktop — live token & thinking streaming, Ocean Context Gauge popover, `Agent ↔ Chat` switch, `@file` & `/` pickers, `Ctrl+K` palette, side-by-side / unified diff approval, and interactive AST Call Graph |
+| **Terminal CLI** | `poseidon` | Fast interactive Rich REPL, headless pipe/CI mode (`-p`, `--json`), full slash-command parity (`/thinking`, `/reviewer`, `/graph`, `/mode chat`, `/mcp add --url`, `/goal`, `/ui`) |
 
 ---
 
@@ -16,35 +35,37 @@
 
 ```mermaid
 flowchart LR
-    subgraph UI["Interfaces (100% Parity)"]
-        CLI["Terminal CLI<br/>poseidon / -p / --json / /ui"]
-        WEB["Web Workbench<br/>Starlette + WS (:2701)<br/>Ctrl+K · Split Diff · Vision Paste"]
+    subgraph SURFACES["Unified Surfaces (100% Feature Parity)"]
+        DESK["Windows Desktop (Tauri v2)<br/>WebView2 · Frameless · Job Object Sidecar"]
+        WEB["Web Workbench (:2701)<br/>React 19 + Tailwind v4 · Starlette + WS"]
+        CLI["Terminal CLI<br/>poseidon · -p · --json · /ui"]
     end
 
-    subgraph CORE["Poseidon Core Harness"]
-        AGENT["Agent Loop + /goal<br/>Observation Masking · Checkpoints<br/>JSONL Sessions · POSEIDON.md"]
+    subgraph CORE["Poseidon Core Engine"]
+        AGENT["Agent Loop · Pure Chat Mode · /goal<br/>Thinking Effort · Cancel Event · Checkpoints<br/>SharedCallBudget · Opt-In JSON Reviewer"]
         GUARD["WorkspaceGuard<br/>Path Containment · Secret Exclusion"]
         PRE["Atomic Unified Diff +<br/>AST / Ruff F821 Preflight"]
     end
 
     subgraph TOOLS["Extensible Tool Registry"]
-        FS["list / read / read_lines<br/>ripgrep · apply_diff · create_file"]
-        SEM["Local Semantic Search<br/>AST Chunker + FastEmbed ONNX"]
-        EXT["git_status / git_diff<br/>web_search / fetch_url (SSRF-safe)<br/>Plugins (.poseidon/plugins)<br/>MCP stdio (.poseidon/mcp.json)"]
+        FS["list / read / read_lines / ripgrep<br/>apply_diff · create_file · get_symbols"]
+        IDX["Hybrid BM25 + Dense RRF Search<br/>Zero-LLM Python AST Call Graph"]
+        EXT["git_status / git_diff<br/>web_search (News/Web/Tavily/Brave) · fetch_url<br/>Plugins (.poseidon/plugins)<br/>MCP (stdio · Streamable HTTP · SSE)"]
     end
 
-    subgraph RUNTIME["Isolated Execution & Providers"]
+    subgraph RUNTIME["Providers & Isolated Execution"]
+        LLM["Multi-Provider Router<br/>MyQwenEngine · Ollama · LM Studio<br/>OpenRouter · Claude · Gemini · OpenAI"]
         SANDBOX["Disposable Docker Sandbox<br/>--network none · zero secrets<br/>cap_drop=ALL · JUnit XML"]
-        LLM["Multi-Provider Router<br/>OpenRouter · Claude · Gemini<br/>OpenAI · Ollama · LM Studio"]
         TRACE["Respan Observability<br/>Workflow & Tool Spans"]
     end
 
-    CLI --> AGENT
+    DESK --> WEB
     WEB --> AGENT
+    CLI --> AGENT
     AGENT --> GUARD
     AGENT --> PRE
     AGENT --> FS
-    AGENT --> SEM
+    AGENT --> IDX
     AGENT --> EXT
     FS --> SANDBOX
     AGENT --> LLM
@@ -55,80 +76,97 @@ flowchart LR
 
 ## Key Capabilities
 
-- **Instant Native Launch Everywhere:** Runs natively via Python (`uv run poseidon` or global `poseidon` / `poseidon ui -d` shims via `scripts/install.ps1`) with zero Docker required to launch the CLI or Web UI.
-- **Terminal CLI & Abyssal-Ocean Web UI (100% Parity):**
-  - Real-time SSE token streaming in CLI and live WebSocket streaming on **`http://localhost:2701`** (multi-port `--port 2702`, detached `-d` with browser auto-open, reload-safe 8s auto-shutdown on tab close, or 1-click `⏻ Stop`).
-  - Launch Web UI straight from inside an active terminal session via `/ui` (seamlessly resuming your current conversation).
-  - **`Ctrl+K`** fuzzy command & file palette, **`@file`** & **`@image.png`** mentions with fuzzy `@` picker, **Split / Unified Diff** approval cards, **Prompt History (`↑`/`↓`)**, **Clipboard Screenshot Paste (`Ctrl+V`)** for vision models, and a **Centered 5-Tab Settings Modal**.
-- **6 AI Providers (Cloud + Local AI):**
-  - **OpenRouter** (default free model `nvidia/nemotron-3.5-super-vl:free` + live catalog browser in Settings)
-  - **Local AI (Zero API Key):** **Ollama** (`ollama:<model>`), **LM Studio** (`lmstudio:<model>`), and **any generic OpenAI-compatible local server** (`local:<model>` via `LOCAL_AI_BASE_URL` for `MyQwenEngine`, `llama.cpp`, `vLLM`, `Jan`, `LocalAI`) with live `localhost` auto-discovery and configurable `POSEIDON_LOCAL_MAX_TOKENS` (default `8192`) to prevent runaway loops.
-  - **Direct Cloud BYOK & OS Keyring:** **Anthropic Claude**, **Google Gemini**, **OpenAI GPT**, and **OpenRouter** — keys are resolved automatically from your **OS Keyring** (Windows Credential Manager / macOS Keychain / Linux SecretService) or `.env`, and you can switch which key is active anytime via `/key <provider> use <target|env|auto>`.
-- **Fast Multi-Language Navigation & Execution:**
-  - **Parallel Read-Only Tools** execute concurrent file/search/symbol calls in one turn while keeping edits & tests sequential and atomic.
-  - **Tree-sitter `get_symbols`** extracts compact class/function/method line outlines across Python, JS/TS, Go, Rust, Java, and C/C++.
-- **Autonomous `/goal` Engine:** Read-only planning pass → bounded execute-and-verify iterations → strict test-verification completion gate + anti-stuck breaker + live cancellation.
-- **Reliability & Context Engineering:**
-  - Atomic unified diffs with SHA-256 stale-file checks, read-before-edit enforcement, and surrounding-line mismatch recovery.
-  - **Python AST + Ruff `F821–F823` Preflight Guard** blocking syntax errors before disk write and surfacing undefined names / missing imports before running container tests.
-  - **Deterministic Observation Masking & Universal Tool Output Cap:** Automatic observation masking (`POSEIDON_AUTO_COMPACT_TOKENS`, default `32K`) preserves KV prefix caches between compactions, while a universal **`20 KB` tool output cap** in `ToolRegistry` (plus `third_party/` exclusion in `WorkspaceGuard`) prevents large file/search dumps from flooding local model context. Includes **Pre-Edit Workspace Checkpoints** (`/undo`, `/checkpoints`).
-  - **Persistent Global & Workspace Custom `/Commands`** (`~/.poseidon_secrets/commands/*.md` & `.poseidon/commands/*.md`).
+- **Zero-Overhead Native Desktop Shell (`desktop/`):**
+  - Tauri v2 + native Windows Edge WebView2 (no bundled Chromium) with an obsidian `#09090B` UI inspired by OpenCode, Warp, and Linear.
+  - Spawns `python -m poseidon.web --keep-alive` strictly on `127.0.0.1` (`CREATE_NO_WINDOW`) inside a Windows Job Object (`JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`) — zero background polling against local LLM servers and guaranteed clean exit.
+  - Opens to a clean **Workspace Launcher** on first run (and restores your last opened project on subsequent launches) — never exposing its own source repo by default.
+- **Agent Mode & Pure Chat Mode (`Agent ↔ Chat` Switch):**
+  - Flip instantly between **Agent Mode** (full workspace tools) and **Pure Chat Mode** (`mode == "chat"` — physically removes all workspace/file/git/test tools and hides files for clean general Q&A and live web research).
+- **Native Thinking Effort & Live Thought Streaming:**
+  - Control reasoning depth directly from the prompt composer (`Off` / `Low` / `Med` / `High` / `XHigh`) or `/thinking <level>`.
+  - Streams live collapsible **Thought process** blocks natively from **`MyQwenEngine`** (`reasoning_effort` + `delta.reasoning_content`) and maps cleanly to OpenAI, Gemini, OpenRouter, and Anthropic extended thinking.
+- **Ocean Context Depth Gauge & Smart Compaction:**
+  - Poseidon-themed animated liquid ocean orb in the composer displays live context window depth (`%`), opens a segmented usage breakdown (**System & Memory**, **Conversation**, **Tool Outputs**, **Saved by Compact**), and offers one-click **Compact Context** (`/compact`).
+  - Automatic observation masking (`POSEIDON_AUTO_COMPACT_TOKENS`, default `32K`) preserves KV prefix caches between compactions, paired with a universal `20 KB` tool output cap and pre-edit checkpoints (`/undo`).
+- **Code Intelligence & Opt-In Review:**
+  - **Hybrid BM25 + Dense RRF Search (`hybrid_search`)** combining code-aware identifier tokenization with local FastEmbed ONNX vectors.
+  - **Deterministic AST Call Graph (`call_graph` / `/graph`)** for instant zero-LLM caller, callee, and module import inspection (interactive visual node card in Desktop/WebApp).
+  - **Opt-In Post-Edit Code Reviewer (`/reviewer`)** auditing modified files and call-graph dependents under a thread-safe `SharedCallBudget`.
+  - **Parallel Read-Only Tools** + **Tree-sitter `get_symbols`** across Python, JS/TS, Go, Rust, Java, and C/C++.
+- **Live Open-Web Search & Multi-Transport MCP:**
+  - `web_search` works out of the box with zero API keys via **Bing News RSS** (unwrapped direct URLs), **Google News RSS**, **DuckDuckGo Instant Answers**, **Wikipedia**, **StackOverflow**, **GitHub**, and **PyPI** — and upgrades automatically to full-web search when `TAVILY_API_KEY` or `BRAVE_API_KEY` is configured.
+  - **MCP Client (`src/poseidon/mcp/client.py`)** supports local **`stdio`** subprocess servers as well as remote **Streamable `HTTP`** and **`SSE`** MCP URLs with optional auth headers.
+- **50-Call Default Budget + Live Stop/Abort:**
+  - Defaults to `50` model calls per turn (configurable `1–200`), with duplicate web-call loop protection and an instant **Stop** button (`POST /api/cancel`) for both regular agent runs and `/goal` loops.
 
 ---
 
-## Quickstart (Native Python — Recommended)
+## Quickstart
 
-### 1. Install Dependencies & Build the Isolated Test Sandbox
+### 1. Python Core & CLI Setup
 ```bash
 uv sync --extra dev
 cp .env.example .env
-# Add OPENROUTER_API_KEY (and optional RESPAN_API_KEY) to .env — or use local Ollama/LM Studio with zero keys!
+# Configure OPENROUTER_API_KEY (or direct Claude/Gemini/OpenAI keys) — or run 100% locally with zero API keys!
 
-# Build the disposable --network none test sandbox image (used by `run_tests` / `poseidon test`)
+# Optional: build the isolated --network none Docker test sandbox (used only by /test and run_tests)
 docker compose --profile build-only build poseidon-sandbox
 ```
 
-### 2. Run Poseidon Directly From Any Project Folder
+### 2. Run Terminal CLI or Unified Web Workbench
 ```bash
-# Interactive terminal coding agent
-uv run poseidon --workspace demo_workspace
-uv run poseidon --workspace demo_workspace --plan       # Read-only Plan Mode (write tools physically omitted)
-uv run poseidon --workspace demo_workspace --continue   # Resume latest JSONL session
+# Interactive terminal CLI
+uv run poseidon --workspace path/to/project
+uv run poseidon --workspace path/to/project --plan       # Read-only Plan Mode
+uv run poseidon --workspace path/to/project --continue   # Resume latest JSONL session
 
-# Abyssal-Ocean Web Workbench (http://localhost:2701)
-uv run poseidon ui --workspace demo_workspace
+# Unified React Web Workbench (http://localhost:2701)
+uv run poseidon ui --workspace path/to/project
 
-# 1-second environment & provider health check
+# 1-second environment & provider diagnostics
 uv run poseidon doctor
 
 # Headless pipe / CI mode
 git diff | uv run poseidon -p "Review this diff for bugs" --plan
-uv run poseidon -p "Summarize @analytics.py" --workspace demo_workspace --model ollama:qwen3:8b --plan --json
 ```
 
-### Global Windows `poseidon` Command (Native)
-Install the global native shim so `poseidon` and `poseidon ui -d` work from **any** folder without Docker:
+### 3. Build or Run the Native Windows Desktop App (`desktop/`)
+Prerequisites on Windows: **Node.js**, **Rust (`stable-msvc`)**, **Windows 10/11 SDK**, and **Edge WebView2 Runtime** (pre-installed on Windows 11).
+
 ```powershell
-.\scripts\install.ps1   # Installs native `poseidon` & `poseidon ui -d` commands on Windows
+cd desktop
+npm install
+npm run build         # TypeScript check + Vite production bundle
+npx tauri build       # Produces standalone poseidon-desktop.exe & NSIS installer
 ```
+
+Output artifacts:
+- Standalone executable: `desktop/src-tauri/target/release/poseidon-desktop.exe`
+- Windows NSIS installer: `desktop/src-tauri/target/release/bundle/nsis/Poseidon_0.1.0_x64-setup.exe`
+
+*(Optional global Windows CLI shim: `.\scripts\install.ps1`)*
 
 ---
 
-## Slash Commands (Shared Between Terminal & Web UI)
+## Slash Commands (Shared Across CLI, WebApp & Desktop)
 
 | Command | Purpose |
 | --- | --- |
-| `/goal [--steps N] <objective>` | Autonomous Plan → Execute → Verify loop with completion & anti-stuck gates |
+| `/mode <agent\|chat\|diff\|whole>` | Switch execution mode (`chat` = pure conversation with zero folder/file access) |
+| `/thinking <off\|low\|medium\|high\|xhigh>` | Control reasoning/thinking effort (MyQwenEngine Qwen4, OpenAI, Gemini, Claude, OpenRouter) |
 | `/plan` | Toggle read-only Plan Mode (physically omits `apply_diff` & `create_file`) |
-| `/ui [port \| status \| stop]` | Launch or stop the Web UI from inside the terminal (resuming active chat) |
-| `/doctor` | Check Docker daemon, sandbox image, `rg`, `git`, API keys, Ollama/LM Studio, MCP |
-| `/providers` · `/local` · `/key` | Inspect cloud/local providers, detect Ollama/LM Studio models, save/clear keys |
-| `/model [add\|remove\|<id>]` | Switch models mid-chat or manage custom OpenRouter / local / BYOK models |
-| `/mcp [add\|remove]` · `/tools` | Manage `.poseidon/mcp.json` stdio servers & inspect Built-in/Plugin/MCP tools |
-| `/cmd [list\|add\|remove]` | Create persistent Global or Workspace custom `/command` prompt templates |
+| `/reviewer [on\|off]` | Toggle opt-in post-edit code reviewer with AST call-graph awareness |
+| `/goal [--steps N] <objective>` | Autonomous Plan → Execute → Verify loop with completion & anti-stuck gates |
+| `/graph [symbol\|file.py]` | Zero-LLM Python AST call-graph & module dependency lookup |
+| `/mcp [add\|remove]` · `/tools` | Manage `stdio`, `http`, or `sse` MCP servers (`.poseidon/mcp.json`) & inspect tools |
+| `/model [add\|remove\|<id>]` | Switch models mid-chat or manage local / OpenRouter / BYOK models |
+| `/limit <1-200>` · `/timeout <sec>` | Set max model calls per turn (default `50`) or Docker test timeout |
+| `/ui [port \| status \| stop]` | Launch or stop the Web Workbench from inside the terminal |
+| `/doctor` · `/providers` · `/local` · `/key` | Run diagnostics, probe local AI endpoints, and manage OS Keyring API keys |
+| `/search <q>` · `/grep <q>` · `/web` | Semantic search, ripgrep lexical search, or toggle web search/fetch tools |
 | `/test` · `/undo` · `/checkpoints` | Run isolated Docker `pytest` or roll back pre-edit workspace snapshots |
-| `/compact` · `/cost` | Run Observation Masking or view cumulative session tokens & USD spend |
-| `/search <q>` · `/grep <q>` · `/web` | Local semantic search, ripgrep lexical search, or toggle web search/fetch tools |
+| `/compact` · `/cost` | Run Observation Masking or view session token & USD telemetry |
+| `/cmd [list\|add\|remove]` | Create persistent Global or Workspace custom `/command` templates |
 | `/save` · `/resume` · `/sessions` · `/clear` | Persist, browse, resume, or clear JSONL transcripts |
 | `/memory` · `/init` · `/settings` · `/exit` | Inspect/scaffold `POSEIDON.md`, view settings, or save & shut down cleanly |
 
@@ -136,23 +174,27 @@ Install the global native shim so `poseidon` and `poseidon ui -d` work from **an
 
 ## Security & Isolation
 
-- **Workspace Containment (`WorkspaceGuard`):** Blocks absolute paths, `..` traversal, and secret patterns (`.env*`, `*.pem`, `*.key`, `*credentials*`, `id_rsa*`) across every tool, file viewer endpoint, and `@file` mention.
-- **Outbound Secret Redaction (`privacy.py`):** Automatically scrubs accidental hardcoded API keys, tokens, PEM private keys, and password assignments from tool outputs before they leave your machine.
-- **Disposable Test & Command Sandbox + Input Validation:** Untrusted project code (`run_tests`, `run_sandbox_cmd`) passes through `validate_sandbox_command()` (blocking destructive shell patterns like `rm`, `mkfs`, `dd`, fork bombs, `curl`/`wget` piping) and runs inside a disposable `poseidon-sandbox:dev` container on a tar-copied snapshot with `--network none`, `cap_drop=["ALL"]`, `no-new-privileges:true`, non-root user, 512 MB RAM / 1 CPU / 64 PIDs limits, hard timeout, and **zero secrets injected**.
-- **OS Keyring & Out-of-Workspace Credentials:** API keys are stored in your native OS Keyring (`keyring` — Windows Credential Manager / macOS Keychain / Linux SecretService) with a `0600` fallback file (`~/.poseidon_secrets/keys.json`) and `.env` support, never returned in plaintext.
-- **SSRF Protection:** `fetch_url` resolves hostnames and blocks loopback, private RFC1918, link-local, and metadata IPs before and after redirects.
+- **Workspace Containment (`WorkspaceGuard`):** Blocks absolute paths, `..` traversal, secret files (`.env*`, `*.pem`, `*.key`, `*credentials*`, `id_rsa*`), and skips heavy build/dependency directories (`node_modules`, `.venv`, `target`, `dist`, `.git`) during file walks.
+- **Outbound Secret Redaction (`privacy.py`):** Automatically scrubs accidental hardcoded API keys, tokens, PEM private keys, and password assignments from tool outputs before leaving your machine.
+- **Disposable Test & Command Sandbox:** Untrusted project code (`run_tests`, `run_sandbox_cmd`) passes `validate_sandbox_command()` and runs inside `poseidon-sandbox:dev` with `--network none`, `cap_drop=["ALL"]`, `no-new-privileges:true`, non-root user, 512 MB RAM / 1 CPU / 64 PIDs limits, and zero secrets injected.
+- **OS Keyring Credentials:** Cloud keys are stored in your native OS Keyring (Windows Credential Manager / macOS Keychain / Linux SecretService) with a `0600` fallback file (`~/.poseidon_secrets/keys.json`).
+- **SSRF & Localhost CORS Protection:** `fetch_url` blocks loopback, private RFC1918, link-local, and metadata IPs before and after redirects; Starlette CORS restricts cross-origin access strictly to local loopback and Tauri WebView origins.
 
 ---
 
 ## Development & Verification
 
 ```bash
-# Lint with ruff
+# Backend tests & lint
+uv run pytest -q
 uv run ruff check src tests
 
-# Run the full test suite natively
-uv run pytest -q
+# Frontend typecheck, build & component tests
+cd desktop
+npm run build
+npm test
 
-# Refresh deterministic uv.lock
-uv lock
+# Rust Tauri sidecar unit tests
+cd src-tauri
+cargo test
 ```

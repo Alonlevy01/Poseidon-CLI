@@ -21,9 +21,12 @@ from typing import Any
 
 import httpx
 from starlette.applications import Starlette
+from starlette.middleware import Middleware
+from starlette.middleware.cors import CORSMiddleware
 from starlette.requests import Request
 from starlette.responses import HTMLResponse, JSONResponse
-from starlette.routing import Route, WebSocketRoute
+from starlette.routing import Mount, Route, WebSocketRoute
+from starlette.staticfiles import StaticFiles
 from starlette.websockets import WebSocket, WebSocketDisconnect
 
 from poseidon import APP_NAME, __version__
@@ -47,6 +50,7 @@ from poseidon.core.diff_edit import run_diff_edit_request
 from poseidon.core.doctor import run_doctor_checks
 from poseidon.core.goal import GoalIterationRecord, parse_goal_command, run_goal_loop
 from poseidon.core.single_file import FileExtractionError, run_single_file_request
+from poseidon.indexing.call_graph import build_workspace_call_graph
 from poseidon.indexing.semantic_index import FastEmbedProvider, SemanticCodeIndex
 from poseidon.llm.openrouter import (
     DIRECT_PROVIDER_PRESETS,
@@ -63,6 +67,7 @@ from poseidon.plugins.loader import load_workspace_plugins
 from poseidon.sandbox.docker_runner import DockerTestRunner, TestRunResult
 from poseidon.search.lexical import search_workspace_text
 from poseidon.tools.builtin import register_core_tools
+from poseidon.tools.git_tools import _run_git
 from poseidon.tools.registry import ToolRegistry, ToolSessionState
 from poseidon.workspace import WorkspaceGuard, WorkspaceSecurityError
 
@@ -76,6 +81,21 @@ SLASH_COMMANDS: list[dict[str, str]] = [
         "desc": "Autonomous Plan -> Execute -> Verify loop until goal is achieved",
     },
     {"name": "/plan", "usage": "/plan", "desc": "Toggle read-only Plan Mode (disables writes)"},
+    {
+        "name": "/reviewer",
+        "usage": "/reviewer [on|off]",
+        "desc": "Toggle opt-in post-edit code reviewer",
+    },
+    {
+        "name": "/thinking",
+        "usage": "/thinking <off|low|medium|high|xhigh>",
+        "desc": "Set model thinking / reasoning effort",
+    },
+    {
+        "name": "/graph",
+        "usage": "/graph [symbol|file.py]",
+        "desc": "Deterministic zero-LLM Python AST call-graph & dependency lookup",
+    },
     {"name": "/test", "usage": "/test", "desc": "Run isolated Docker sandbox pytest suite"},
     {"name": "/tools", "usage": "/tools", "desc": "Inspect active Built-in, Plugin, and MCP tools"},
     {
@@ -134,10 +154,14 @@ SLASH_COMMANDS: list[dict[str, str]] = [
         "usage": "/model [add|remove|<id>]",
         "desc": "List, switch, add, or remove OpenRouter models",
     },
-    {"name": "/limit", "usage": "/limit <N>", "desc": "Set max model calls per turn (1-30)"},
+    {"name": "/limit", "usage": "/limit <N>", "desc": "Set max model calls per turn (1-200)"},
     {"name": "/timeout", "usage": "/timeout <sec>", "desc": "Set Docker test timeout in seconds"},
     {"name": "/auto", "usage": "/auto [on|off]", "desc": "Toggle or set auto-approve edits"},
-    {"name": "/mode", "usage": "/mode <agent|diff|whole>", "desc": "Switch agent execution mode"},
+    {
+        "name": "/mode",
+        "usage": "/mode <agent|diff|whole|chat>",
+        "desc": "Switch execution mode (`chat` = no folder/file access)",
+    },
     {"name": "/clear", "usage": "/clear", "desc": "Clear chat history and start a fresh session"},
     {
         "name": "/exit",
@@ -166,6 +190,8 @@ class WebSessionContext:
     mode: str = "agent"
     plan_mode: bool = False
     auto_approve: bool = False
+    enable_reviewer: bool = False
+    reasoning_effort: str = "off"
     session_id: str = field(default_factory=generate_session_id)
     history: list[dict[str, Any]] = field(default_factory=list)
     tool_state: ToolSessionState = field(default_factory=ToolSessionState)
@@ -175,6 +201,7 @@ class WebSessionContext:
     custom_commands: CustomCommandStore = field(init=False)
     secrets_store: ProviderSecretsStore = field(default_factory=ProviderSecretsStore)
     run_lock: threading.Lock = field(default_factory=threading.Lock)
+    run_cancel_event: threading.Event = field(default_factory=threading.Event)
     goal_cancel_event: threading.Event = field(default_factory=threading.Event)
     session_turns: int = 0
     session_prompt_tokens: int = 0
@@ -189,6 +216,40 @@ class WebSessionContext:
         self.session_store = SessionStore(self.workspace.root)
         self.user_settings_store = UserSettingsStore(self.workspace.root)
         self.custom_commands = CustomCommandStore(self.workspace.root)
+
+    def switch_workspace(self, new_root: Path) -> None:
+        """Switch active workspace root cleanly and reload workspace-scoped stores."""
+        guard = WorkspaceGuard(new_root)
+        saved_user_cfg = UserSettingsStore(guard.root).load()
+        self.workspace = guard
+        self.checkpoints = WorkspaceCheckpointManager(guard)
+        self.session_store = SessionStore(guard.root)
+        self.user_settings_store = UserSettingsStore(guard.root)
+        self.custom_commands = CustomCommandStore(guard.root)
+        self.model = saved_user_cfg.default_model or self.settings.default_model
+        self.max_calls = saved_user_cfg.max_calls
+        self.reasoning_effort = saved_user_cfg.reasoning_effort
+        self.test_timeout = saved_user_cfg.test_timeout
+        self.sandbox_image = saved_user_cfg.sandbox_image or self.settings.sandbox_image
+        self.web_tools_enabled = saved_user_cfg.web_tools_enabled
+        self.goal_max_iterations = saved_user_cfg.goal_max_iterations
+        self.auto_close_seconds = saved_user_cfg.auto_close_seconds
+        self.ollama_base_url = normalize_local_url(
+            saved_user_cfg.ollama_base_url or self.settings.ollama_base_url
+        )
+        self.lmstudio_base_url = normalize_local_url(
+            saved_user_cfg.lmstudio_base_url or self.settings.lmstudio_base_url
+        )
+        self.history.clear()
+        self.tool_state = ToolSessionState()
+        self.session_id = generate_session_id()
+        self.session_turns = 0
+        self.session_prompt_tokens = 0
+        self.session_completion_tokens = 0
+        self.session_reasoning_tokens = 0
+        self.session_total_tokens = 0
+        self.session_cost_usd = 0.0
+        self.session_tokens_masked = 0
 
     def record_usage(
         self,
@@ -216,6 +277,7 @@ class WebSessionContext:
             default_model=self.model,
             custom_models=existing.custom_models,
             max_calls=self.max_calls,
+            reasoning_effort=self.reasoning_effort,
             test_timeout=self.test_timeout,
             sandbox_image=self.sandbox_image,
             web_tools_enabled=self.web_tools_enabled,
@@ -231,7 +293,26 @@ class WebSessionContext:
         memory = load_project_memory(self.workspace.root)
         user_cfg = self.user_settings_store.load()
         context_chars = sum(len(str(m.get("content") or "")) for m in self.history)
-        host_ws = os.environ.get("POSEIDON_HOST_WORKSPACE") or str(self.workspace.root)
+        sys_chars = sum(
+            len(str(m.get("content") or ""))
+            for m in self.history
+            if m.get("role") == "system"
+        )
+        tool_chars = sum(
+            len(str(m.get("content") or ""))
+            for m in self.history
+            if m.get("role") == "tool"
+        )
+        conv_chars = max(0, context_chars - sys_chars - tool_chars)
+        host_ws = (
+            str(self.workspace.root)
+            if Path(os.environ.get("POSEIDON_HOST_WORKSPACE") or "") == self.workspace.root
+            else (
+                os.environ.get("POSEIDON_HOST_WORKSPACE")
+                if Path("/.dockerenv").exists() and os.environ.get("POSEIDON_HOST_WORKSPACE")
+                else str(self.workspace.root)
+            )
+        )
         folder_name = host_ws.rstrip("\\/").replace("\\", "/").split("/")[-1] or host_ws
         recommended = [
             {"id": mid, "notes": desc, "custom": False} for mid, desc in RECOMMENDED_MODELS
@@ -267,6 +348,8 @@ class WebSessionContext:
             "custom_models": user_cfg.custom_models,
             "plan_mode": self.plan_mode,
             "auto_approve": self.auto_approve,
+            "enable_reviewer": self.enable_reviewer,
+            "reasoning_effort": self.reasoning_effort,
             "max_calls": self.max_calls,
             "test_timeout": self.test_timeout,
             "sandbox_image": self.sandbox_image,
@@ -275,16 +358,25 @@ class WebSessionContext:
             "auto_close_seconds": self.auto_close_seconds,
             "ollama_base_url": self.ollama_base_url,
             "lmstudio_base_url": self.lmstudio_base_url,
+            "local_ai_base_url": self.local_ai_base_url,
             "mcp_server_count": len(mcp_configs),
             "session_id": self.session_id,
-            "memory_sources": memory.sources,
-            "files": self.workspace.list_files(),
+            "memory_sources": [] if self.mode == "chat" else memory.sources,
+            "files": [] if self.mode == "chat" else self.workspace.list_files(),
             "sessions": [s.model_dump() for s in self.session_store.list_sessions()[:15]],
             "checkpoints": [
                 {"id": cp.id, "label": cp.label, "created_at": cp.created_at}
                 for cp in self.checkpoints.list_checkpoints()
             ],
             "context_chars": context_chars,
+            "context_tokens_est": context_chars // 4,
+            "context_limit_tokens": max(self.settings.auto_compact_tokens, 32_000),
+            "context_breakdown": {
+                "system_tokens": sys_chars // 4,
+                "conversation_tokens": conv_chars // 4,
+                "tool_tokens": tool_chars // 4,
+                "masked_saved_tokens": self.session_tokens_masked,
+            },
             "message_count": sum(1 for m in self.history if m.get("role") != "system"),
             "session_stats": {
                 "turns": self.session_turns,
@@ -1132,7 +1224,9 @@ def _execute_slash_command(ctx: WebSessionContext, raw_command: str) -> dict[str
                 [
                     name,
                     "connected" if name in connected else "configured",
-                    f"{entry.get('command', '')} {' '.join(entry.get('args', []))}".strip(),
+                    str(entry.get("url"))
+                    if entry.get("url")
+                    else f"{entry.get('command', '')} {' '.join(entry.get('args', []))}".strip(),
                 ]
                 for name, entry in configs.items()
             ]
@@ -1159,12 +1253,21 @@ def _execute_slash_command(ctx: WebSessionContext, raw_command: str) -> dict[str
         sub = tokens[0].lower()
         if sub == "add" and len(tokens) >= 3:
             try:
-                add_mcp_server(
-                    ctx.workspace.root,
-                    name=tokens[1],
-                    command=tokens[2],
-                    args=tokens[3:],
-                )
+                if tokens[2] in {"--url", "--http", "--sse"} and len(tokens) >= 4:
+                    tr = "sse" if tokens[2] == "--sse" or "--sse" in tokens[4:] else "http"
+                    add_mcp_server(
+                        ctx.workspace.root,
+                        name=tokens[1],
+                        url=tokens[3],
+                        transport=tr,
+                    )
+                else:
+                    add_mcp_server(
+                        ctx.workspace.root,
+                        name=tokens[1],
+                        command=tokens[2],
+                        args=tokens[3:],
+                    )
             except ValueError as exc:
                 return {
                     "ok": False,
@@ -1177,7 +1280,7 @@ def _execute_slash_command(ctx: WebSessionContext, raw_command: str) -> dict[str
                 "ok": True,
                 "command": cmd,
                 "title": "MCP Server Added",
-                "message": f"Added stdio MCP server `{tokens[1]}` to `.poseidon/mcp.json`.",
+                "message": f"Added MCP server `{tokens[1]}` to `.poseidon/mcp.json`.",
                 "state": ctx.snapshot_state(),
             }
         if sub == "remove" and len(tokens) == 2:
@@ -1210,10 +1313,10 @@ def _execute_slash_command(ctx: WebSessionContext, raw_command: str) -> dict[str
                 "ok": False,
                 "command": cmd,
                 "title": "Call Limit",
-                "message": "Usage: /limit <positive_integer> (1-30)",
+                "message": "Usage: /limit <positive_integer> (1-200)",
                 "state": ctx.snapshot_state(),
             }
-        ctx.max_calls = max(1, min(int(arg), 30))
+        ctx.max_calls = max(1, min(int(arg), 200))
         ctx.persist_user_settings()
         return {
             "ok": True,
@@ -1265,21 +1368,108 @@ def _execute_slash_command(ctx: WebSessionContext, raw_command: str) -> dict[str
             "state": ctx.snapshot_state(),
         }
 
+    if cmd == "/reviewer":
+        if arg.lower() in {"on", "true", "1"}:
+            ctx.enable_reviewer = True
+        elif arg.lower() in {"off", "false", "0"}:
+            ctx.enable_reviewer = False
+        elif not arg:
+            ctx.enable_reviewer = not ctx.enable_reviewer
+        else:
+            return {
+                "ok": False,
+                "command": cmd,
+                "title": "Opt-In Reviewer",
+                "message": "Usage: /reviewer [on|off]",
+                "state": ctx.snapshot_state(),
+            }
+        return {
+            "ok": True,
+            "command": cmd,
+            "title": "Opt-In Reviewer",
+            "message": (
+                "Post-edit Reviewer ON — edits will be audited before finishing."
+                if ctx.enable_reviewer
+                else "Post-edit Reviewer OFF."
+            ),
+            "state": ctx.snapshot_state(),
+        }
+
+    if cmd == "/thinking":
+        valid_levels = {"off", "low", "medium", "high", "xhigh"}
+        level = arg.lower()
+        if not level:
+            return {
+                "ok": True,
+                "command": cmd,
+                "title": "Thinking Effort",
+                "message": (
+                    f"Current thinking effort: `{ctx.reasoning_effort}`. "
+                    "Usage: /thinking <off|low|medium|high|xhigh>"
+                ),
+                "state": ctx.snapshot_state(),
+            }
+        if level not in valid_levels:
+            return {
+                "ok": False,
+                "command": cmd,
+                "title": "Thinking Effort",
+                "message": "Usage: /thinking <off|low|medium|high|xhigh>",
+                "state": ctx.snapshot_state(),
+            }
+        ctx.reasoning_effort = level
+        ctx.persist_user_settings()
+        return {
+            "ok": True,
+            "command": cmd,
+            "title": "Thinking Effort Updated",
+            "message": f"Thinking effort set to `{ctx.reasoning_effort}`.",
+            "state": ctx.snapshot_state(),
+        }
+
+    if cmd == "/graph":
+        graph = build_workspace_call_graph(ctx.workspace)
+        if not arg:
+            return {
+                "ok": True,
+                "command": cmd,
+                "title": f"AST Call Graph ({graph.files_scanned} .py files)",
+                "message": (
+                    f"{len(graph.functions)} symbols, {len(graph.edges)} edges "
+                    f"scanned in {graph.elapsed_ms:.1f}ms. "
+                    "Pass a symbol name or `.py` path (e.g. `/graph run_agent_loop`)."
+                ),
+                "state": ctx.snapshot_state(),
+            }
+        formatted = (
+            graph.format_file_imports(arg)
+            if arg.endswith(".py")
+            else graph.format_symbol_query(arg)
+        )
+        return {
+            "ok": True,
+            "command": cmd,
+            "title": f"Call Graph: {arg}",
+            "code": formatted,
+            "state": ctx.snapshot_state(),
+        }
+
     if cmd == "/mode":
-        if arg.lower() not in {"agent", "diff", "whole"}:
+        if arg.lower() not in {"agent", "diff", "whole", "chat"}:
             return {
                 "ok": False,
                 "command": cmd,
                 "title": "Execution Mode",
-                "message": f"Current mode: `{ctx.mode}`. Usage: /mode <agent|diff|whole>",
+                "message": f"Current mode: `{ctx.mode}`. Usage: /mode <agent|diff|whole|chat>",
                 "state": ctx.snapshot_state(),
             }
         ctx.mode = arg.lower()
+        note = " (pure chat — no folder or file tools)" if ctx.mode == "chat" else ""
         return {
             "ok": True,
             "command": cmd,
             "title": "Mode Switched",
-            "message": f"Execution mode switched to `{ctx.mode}`.",
+            "message": f"Execution mode switched to `{ctx.mode}`{note}.",
             "state": ctx.snapshot_state(),
         }
 
@@ -1332,6 +1522,7 @@ def create_web_app(
         settings=cfg,
         model=model or saved_user_cfg.default_model or cfg.default_model,
         max_calls=max_calls if max_calls is not None else saved_user_cfg.max_calls,
+        reasoning_effort=saved_user_cfg.reasoning_effort,
         test_timeout=test_timeout if test_timeout is not None else saved_user_cfg.test_timeout,
         sandbox_image=saved_user_cfg.sandbox_image or cfg.sandbox_image,
         web_tools_enabled=saved_user_cfg.web_tools_enabled,
@@ -1360,6 +1551,7 @@ def create_web_app(
     active_ws_count = 0
     had_ws_connection = False
     idle_shutdown_task: asyncio.Task[None] | None = None
+    active_bridges: set[_WebSocketBridge] = set()
 
     def _trigger_shutdown(delay_seconds: float = 0.15) -> None:
         nonlocal shutdown_started
@@ -1387,11 +1579,141 @@ def create_web_app(
         timer.start()
 
     async def index(_request: Request) -> HTMLResponse:
-        html = (STATIC_DIR / "index.html").read_text(encoding="utf-8")
+        webapp_index = STATIC_DIR / "webapp" / "index.html"
+        target = webapp_index if webapp_index.is_file() else (STATIC_DIR / "index.html")
+        html = target.read_text(encoding="utf-8")
         return HTMLResponse(html)
+
+    async def get_health(_request: Request) -> JSONResponse:
+        return JSONResponse({"ok": True, "app": APP_NAME, "version": __version__})
 
     async def get_state(_request: Request) -> JSONResponse:
         return JSONResponse(ctx.snapshot_state())
+
+    async def get_call_graph_api(request: Request) -> JSONResponse:
+        rel_path = (request.query_params.get("path") or "").strip()
+        symbol = (request.query_params.get("symbol") or "").strip()
+        direction = (request.query_params.get("direction") or "both").strip().lower()
+        if direction not in {"both", "callers", "callees", "imports"}:
+            direction = "both"
+
+        def _inspect() -> dict[str, Any]:
+            graph = build_workspace_call_graph(ctx.workspace)
+            payload: dict[str, Any] = {
+                "files_scanned": graph.files_scanned,
+                "elapsed_ms": round(graph.elapsed_ms, 2),
+                "function_count": len(graph.functions),
+                "edge_count": len(graph.edges),
+                "parse_errors": graph.parse_errors,
+            }
+            if symbol:
+                defs = graph.definitions_of(symbol)
+                callers = graph.callers_of(symbol)
+                callees = graph.callees_of(symbol)
+                payload.update(
+                    {
+                        "query": symbol,
+                        "direction": direction,
+                        "definitions": [d.model_dump() for d in defs[:40]],
+                        "callers": [c.model_dump() for c in callers[:40]],
+                        "callees": [c.model_dump() for c in callees[:40]],
+                        "summary": graph.format_symbol_query(symbol, direction=direction),
+                    }
+                )
+            elif rel_path:
+                norm = rel_path.replace("\\", "/")
+                payload.update(
+                    {
+                        "path": norm,
+                        "imports": graph.imports.get(norm, []),
+                        "imported_by": graph.imported_by.get(norm, []),
+                        "functions": [
+                            fn.model_dump() for fn in graph.functions if fn.path == norm
+                        ][:60],
+                        "summary": graph.format_file_imports(norm),
+                    }
+                )
+            else:
+                payload.update(
+                    {
+                        "imports": graph.imports,
+                        "imported_by": graph.imported_by,
+                    }
+                )
+            return payload
+
+        return JSONResponse(await asyncio.to_thread(_inspect))
+
+    async def get_git_diff_api(request: Request) -> JSONResponse:
+        rel_path = (request.query_params.get("path") or "").strip()
+        staged = (request.query_params.get("staged") or "false").lower() == "true"
+
+        def _inspect() -> tuple[int, dict[str, Any]]:
+            ok_status, status_out = _run_git(ctx.workspace, ["status", "--short"])
+            if not ok_status:
+                return 200, {
+                    "available": False,
+                    "error": status_out,
+                    "files": [],
+                    "diff": "",
+                }
+            changed_files: list[dict[str, str]] = []
+            for line in status_out.splitlines():
+                if len(line) < 4:
+                    continue
+                code = line[:2].strip() or "M"
+                fpath = line[3:].strip().strip('"')
+                if not fpath or ctx.workspace.is_secret_path(Path(fpath)):
+                    continue
+                changed_files.append({"status": code, "path": fpath.replace("\\", "/")})
+
+            cmd = ["diff", "--cached"] if staged else ["diff"]
+            if rel_path:
+                try:
+                    resolved = ctx.workspace.resolve_path(rel_path)
+                except WorkspaceSecurityError as exc:
+                    return 403, {"error": str(exc)}
+                cmd.extend(["--", resolved.relative_to(ctx.workspace.root).as_posix()])
+            else:
+                cmd.extend(["--", ".", ":(exclude).env*", ":(exclude)*.pem", ":(exclude)*.key"])
+            ok_diff, diff_out = _run_git(ctx.workspace, cmd)
+            return 200, {
+                "available": ok_diff,
+                "files": changed_files,
+                "diff": diff_out if ok_diff else "",
+                "error": "" if ok_diff else diff_out,
+            }
+
+        status_code, data = await asyncio.to_thread(_inspect)
+        return JSONResponse(data, status_code=status_code)
+
+    async def switch_workspace_api(request: Request) -> JSONResponse:
+        if ctx.run_lock.locked():
+            return JSONResponse(
+                {"error": "Cannot switch workspace while an agent run is active."},
+                status_code=409,
+            )
+        body = await request.json()
+        raw_path = str(body.get("path") or "").strip()
+        if not raw_path:
+            return JSONResponse({"error": "Missing workspace 'path'."}, status_code=400)
+        target = Path(raw_path).expanduser()
+        if not target.is_dir():
+            return JSONResponse(
+                {"error": f"Workspace folder does not exist: {target}"},
+                status_code=400,
+            )
+        try:
+            ctx.switch_workspace(target)
+        except WorkspaceSecurityError as exc:
+            return JSONResponse({"error": str(exc)}, status_code=400)
+        return JSONResponse(
+            {
+                "ok": True,
+                "state": ctx.snapshot_state(),
+                "messages": [],
+            }
+        )
 
     async def get_tools(_request: Request) -> JSONResponse:
         inv = await asyncio.to_thread(ctx.collect_tools_inventory)
@@ -1421,14 +1743,26 @@ def create_web_app(
         if "model" in body and str(body["model"]).strip():
             ctx.model = str(body["model"]).strip()
             should_persist = True
-        if "mode" in body and str(body["mode"]).strip().lower() in {"agent", "diff", "whole"}:
+        if "mode" in body and str(body["mode"]).strip().lower() in {
+            "agent",
+            "diff",
+            "whole",
+            "chat",
+        }:
             ctx.mode = str(body["mode"]).strip().lower()
         if "plan_mode" in body:
             ctx.plan_mode = bool(body["plan_mode"])
         if "auto_approve" in body:
             ctx.auto_approve = bool(body["auto_approve"])
+        if "enable_reviewer" in body:
+            ctx.enable_reviewer = bool(body["enable_reviewer"])
+        if "reasoning_effort" in body:
+            eff = str(body["reasoning_effort"]).strip().lower()
+            if eff in {"off", "low", "medium", "high", "xhigh"}:
+                ctx.reasoning_effort = eff
+                should_persist = True
         if "max_calls" in body:
-            ctx.max_calls = max(1, min(int(body["max_calls"]), 30))
+            ctx.max_calls = max(1, min(int(body["max_calls"]), 200))
             should_persist = True
         if "test_timeout" in body:
             ctx.test_timeout = max(1, min(int(body["test_timeout"]), 300))
@@ -1525,6 +1859,9 @@ def create_web_app(
                 servers.append(
                     {
                         "name": name,
+                        "transport": entry.get("transport")
+                        or ("http" if entry.get("url") else "stdio"),
+                        "url": entry.get("url", ""),
                         "command": entry.get("command", ""),
                         "args": entry.get("args", []),
                         "connected": name in connected,
@@ -1544,6 +1881,14 @@ def create_web_app(
         body = await request.json()
         name = str(body.get("name") or "").strip()
         command = str(body.get("command") or "").strip()
+        url = str(body.get("url") or "").strip()
+        transport = str(body.get("transport") or ("http" if url else "stdio")).strip().lower()
+        raw_headers = body.get("headers")
+        headers = (
+            {str(k): str(v) for k, v in raw_headers.items()}
+            if isinstance(raw_headers, dict)
+            else None
+        )
         raw_args = body.get("args", [])
         if isinstance(raw_args, str):
             try:
@@ -1555,7 +1900,15 @@ def create_web_app(
         else:
             args_list = []
         try:
-            add_mcp_server(ctx.workspace.root, name=name, command=command, args=args_list)
+            add_mcp_server(
+                ctx.workspace.root,
+                name=name,
+                command=command,
+                args=args_list,
+                url=url,
+                transport=transport,
+                headers=headers,
+            )
         except ValueError as exc:
             return JSONResponse({"error": str(exc)}, status_code=400)
         return JSONResponse({"ok": True, "state": ctx.snapshot_state()})
@@ -1571,6 +1924,13 @@ def create_web_app(
     async def cancel_goal_api(_request: Request) -> JSONResponse:
         ctx.goal_cancel_event.set()
         return JSONResponse({"ok": True, "message": "Cancellation requested for active goal."})
+
+    async def cancel_run_api(_request: Request) -> JSONResponse:
+        ctx.run_cancel_event.set()
+        ctx.goal_cancel_event.set()
+        for br in list(active_bridges):
+            br.cancel_all()
+        return JSONResponse({"ok": True, "message": "Cancellation requested for active run."})
 
     async def get_providers_api(_request: Request) -> JSONResponse:
         def _inspect() -> dict[str, Any]:
@@ -1790,6 +2150,7 @@ def create_web_app(
             bridge.emit({"type": "error", "message": "Another run is already in progress."})
             return
 
+        ctx.run_cancel_event.clear()
         mcp_manager = MCPClientManager()
         try:
             # Handle autonomous `/goal [--steps N] <objective>` with live streaming!
@@ -1989,26 +2350,28 @@ def create_web_app(
                         _trigger_shutdown(0.15)
                     return
 
-            # Expand safe `@file` (text + image) mentions and merge attached screenshots
-            mention_res = expand_file_mentions(prompt, ctx.workspace, ctx.tool_state)
-            if mention_res.loaded_files:
-                prompt = mention_res.expanded_prompt
-                bridge.emit(
-                    {
-                        "type": "tool_result",
-                        "event": {
-                            "call_index": 0,
-                            "tool_call_id": "mentions",
-                            "tool_name": "@file",
-                            "ok": True,
-                            "summary": f"attached {', '.join(mention_res.loaded_files)}",
-                        },
-                    }
-                )
-            all_images: list[dict[str, str]] = [
-                *(attached_images or []),
-                *mention_res.images,
-            ][:4]
+            # Expand safe `@file` (text + image) mentions unless in pure no-folder Chat Mode
+            all_images: list[dict[str, str]] = [*(attached_images or [])][:4]
+            if ctx.mode != "chat":
+                mention_res = expand_file_mentions(prompt, ctx.workspace, ctx.tool_state)
+                if mention_res.loaded_files:
+                    prompt = mention_res.expanded_prompt
+                    bridge.emit(
+                        {
+                            "type": "tool_result",
+                            "event": {
+                                "call_index": 0,
+                                "tool_call_id": "mentions",
+                                "tool_name": "@file",
+                                "ok": True,
+                                "summary": f"attached {', '.join(mention_res.loaded_files)}",
+                            },
+                        }
+                    )
+                all_images = [
+                    *(attached_images or []),
+                    *mention_res.images,
+                ][:4]
 
             with OpenRouterClient(
                 ctx.settings,
@@ -2016,7 +2379,82 @@ def create_web_app(
                 lmstudio_base_url=ctx.lmstudio_base_url,
                 secrets_store=ctx.secrets_store,
             ) as client:
-                if ctx.mode == "agent":
+                if ctx.mode == "chat":
+                    registry = ToolRegistry()
+                    if ctx.web_tools_enabled:
+                        from poseidon.tools.web_tools import register_web_tools
+
+                        register_web_tools(
+                            registry,
+                            tavily_api_key=ctx.settings.tavily_api_key.get_secret_value(),
+                            brave_api_key=ctx.settings.brave_api_key.get_secret_value(),
+                        )
+
+                    sys_prompt = build_system_prompt(chat_only=True)
+                    if ctx.history and ctx.history[0].get("role") == "system":
+                        ctx.history[0]["content"] = sys_prompt
+
+                    def _on_chat_call(call_num: int, limit: int) -> None:
+                        bridge.emit(
+                            {
+                                "type": "model_call",
+                                "call_index": call_num,
+                                "max_calls": limit,
+                                "model": ctx.model,
+                                "plan_mode": False,
+                            }
+                        )
+
+                    def _on_chat_tool(event: ToolEvent) -> None:
+                        bridge.emit({"type": "tool_result", "event": event.model_dump()})
+
+                    def _on_chat_token(delta: str) -> None:
+                        if delta:
+                            bridge.emit({"type": "token", "delta": delta})
+
+                    def _on_chat_thinking(delta: str) -> None:
+                        if delta:
+                            bridge.emit({"type": "thinking", "delta": delta})
+
+                    tracer = PoseidonTracer(ctx.settings)
+                    res = run_agent_loop(
+                        client=client,
+                        registry=registry,
+                        model=ctx.model,
+                        user_prompt=prompt,
+                        max_calls=ctx.max_calls,
+                        tracer=tracer,
+                        conversation_history=ctx.history,
+                        on_model_call=_on_chat_call,
+                        on_tool_result=_on_chat_tool,
+                        on_token=_on_chat_token,
+                        on_thinking=_on_chat_thinking,
+                        reasoning_effort=ctx.reasoning_effort,
+                        workspace_root=None,
+                        tool_state=ctx.tool_state,
+                        test_runner=None,
+                        system_prompt=sys_prompt,
+                        user_images=all_images or None,
+                        auto_compact_tokens=ctx.settings.auto_compact_tokens,
+                        enable_reviewer=False,
+                        cancel_event=ctx.run_cancel_event,
+                    )
+                    ctx.record_usage(
+                        prompt_tokens=res.usage.prompt_tokens,
+                        completion_tokens=res.usage.completion_tokens,
+                        reasoning_tokens=res.usage.reasoning_tokens,
+                        total_tokens=res.usage.total_tokens,
+                        cost_usd=res.usage.cost_usd,
+                        tokens_masked=res.estimated_tokens_saved,
+                    )
+                    bridge.emit(
+                        {
+                            "type": "run_complete",
+                            "result": res.model_dump(),
+                            "state": ctx.snapshot_state(),
+                        }
+                    )
+                elif ctx.mode == "agent":
                     try:
                         client.validate_tool_model(ctx.model)
                     except ModelToolSupportError as exc:
@@ -2096,6 +2534,14 @@ def create_web_app(
                     def _on_tool_result(event: ToolEvent) -> None:
                         bridge.emit({"type": "tool_result", "event": event.model_dump()})
 
+                    def _on_token(delta: str) -> None:
+                        if delta:
+                            bridge.emit({"type": "token", "delta": delta})
+
+                    def _on_thinking(delta: str) -> None:
+                        if delta:
+                            bridge.emit({"type": "thinking", "delta": delta})
+
                     tracer = PoseidonTracer(ctx.settings)
                     res = run_agent_loop(
                         client=client,
@@ -2107,6 +2553,9 @@ def create_web_app(
                         conversation_history=ctx.history,
                         on_model_call=_on_model_call,
                         on_tool_result=_on_tool_result,
+                        on_token=_on_token,
+                        on_thinking=_on_thinking,
+                        reasoning_effort=ctx.reasoning_effort,
                         workspace_root=ctx.workspace.root,
                         tool_state=ctx.tool_state,
                         test_runner=test_runner,
@@ -2114,6 +2563,8 @@ def create_web_app(
                         system_prompt=sys_prompt,
                         user_images=all_images or None,
                         auto_compact_tokens=ctx.settings.auto_compact_tokens,
+                        enable_reviewer=ctx.enable_reviewer,
+                        cancel_event=ctx.run_cancel_event,
                     )
                     ctx.record_usage(
                         prompt_tokens=res.usage.prompt_tokens,
@@ -2252,6 +2703,7 @@ def create_web_app(
 
         loop = asyncio.get_running_loop()
         bridge = _WebSocketBridge(loop, websocket)
+        active_bridges.add(bridge)
         await websocket.send_json(
             {
                 "type": "connected",
@@ -2293,6 +2745,7 @@ def create_web_app(
         except WebSocketDisconnect:
             bridge.cancel_all()
         finally:
+            active_bridges.discard(bridge)
             active_ws_count = max(0, active_ws_count - 1)
             if (
                 auto_shutdown_seconds is not None
@@ -2310,11 +2763,15 @@ def create_web_app(
 
                 idle_shutdown_task = asyncio.create_task(_auto_close_after_grace())
 
-    routes = [
+    routes: list[Any] = [
         Route("/", index, methods=["GET"]),
+        Route("/api/health", get_health, methods=["GET"]),
         Route("/api/state", get_state, methods=["GET"]),
         Route("/api/tools", get_tools, methods=["GET"]),
         Route("/api/file", get_file, methods=["GET"]),
+        Route("/api/call-graph", get_call_graph_api, methods=["GET"]),
+        Route("/api/git-diff", get_git_diff_api, methods=["GET"]),
+        Route("/api/workspace", switch_workspace_api, methods=["POST"]),
         Route("/api/settings", update_settings, methods=["POST"]),
         Route("/api/openrouter-models", browse_openrouter_models, methods=["GET"]),
         Route("/api/models/add", add_custom_model_api, methods=["POST"]),
@@ -2330,6 +2787,7 @@ def create_web_app(
         Route("/api/custom-commands/save", save_custom_command_api, methods=["POST"]),
         Route("/api/custom-commands/delete", delete_custom_command_api, methods=["POST"]),
         Route("/api/goal/cancel", cancel_goal_api, methods=["POST"]),
+        Route("/api/cancel", cancel_run_api, methods=["POST"]),
         Route("/api/command", run_command_api, methods=["POST"]),
         Route("/api/shutdown", shutdown_server, methods=["POST"]),
         Route("/api/test", run_sandbox_tests, methods=["POST"]),
@@ -2340,4 +2798,23 @@ def create_web_app(
         Route("/api/sessions/clear", clear_session, methods=["POST"]),
         WebSocketRoute("/ws", ws_endpoint),
     ]
-    return Starlette(debug=False, routes=routes)
+    webapp_assets = STATIC_DIR / "webapp" / "assets"
+    if webapp_assets.is_dir():
+        routes.append(
+            Mount("/assets", app=StaticFiles(directory=str(webapp_assets)), name="assets")
+        )
+    return Starlette(
+        debug=False,
+        routes=routes,
+        middleware=[
+            Middleware(
+                CORSMiddleware,
+                allow_origin_regex=(
+                    r"^https?://(localhost|127\.0\.0\.1|tauri\.localhost)(:\d+)?$"
+                    r"|^tauri://localhost$"
+                ),
+                allow_methods=["GET", "POST", "OPTIONS"],
+                allow_headers=["*"],
+            )
+        ],
+    )

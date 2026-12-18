@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import fnmatch
+import os
 from pathlib import Path
 
 EXCLUDED_DIRS: frozenset[str] = frozenset(
@@ -25,6 +26,7 @@ EXCLUDED_DIRS: frozenset[str] = frozenset(
         ".poseidon_cache",
         "dist",
         "build",
+        "target",
         "coverage",
         "htmlcov",
         ".eggs",
@@ -144,13 +146,19 @@ class WorkspaceGuard:
         """List relative POSIX paths of non-excluded files inside the workspace."""
         search_root = self.resolve_dir(subdir)
         files: list[str] = []
-        for path in sorted(search_root.rglob("*")):
-            if not path.is_file():
-                continue
-            rel = path.relative_to(self.root)
-            if self.is_excluded(rel):
-                continue
-            files.append(rel.as_posix())
+        for dirpath, dirnames, filenames in os.walk(search_root):
+            dirnames[:] = [
+                d
+                for d in sorted(dirnames)
+                if d not in EXCLUDED_DIRS and not d.startswith(".") and not d.endswith(".egg-info")
+            ]
+            base = Path(dirpath)
+            for fname in sorted(filenames):
+                rel = (base / fname).relative_to(self.root)
+                if self.is_excluded(rel):
+                    continue
+                files.append(rel.as_posix())
+        files.sort()
         return files
 
     def read_text(self, relative_path: str | Path) -> str:

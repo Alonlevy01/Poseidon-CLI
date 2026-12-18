@@ -28,11 +28,14 @@ _SAFE_NAME_RE = re.compile(r"[^a-zA-Z0-9_]+")
 
 
 class MCPServerConfig(BaseModel):
-    """Configuration for one stdio MCP server entry."""
+    """Configuration for one stdio or remote HTTP/SSE MCP server entry."""
 
-    command: str
+    command: str = ""
     args: list[str] = Field(default_factory=list)
     env: dict[str, str] = Field(default_factory=dict)
+    url: str = ""
+    transport: str = "stdio"
+    headers: dict[str, str] = Field(default_factory=dict)
 
 
 @dataclass
@@ -57,7 +60,7 @@ def load_mcp_config(workspace_root: Path) -> tuple[Path | None, dict[str, MCPSer
             return candidate, {}
         parsed: dict[str, MCPServerConfig] = {}
         for name, cfg in servers_raw.items():
-            if isinstance(cfg, dict) and cfg.get("command"):
+            if isinstance(cfg, dict) and (cfg.get("command") or cfg.get("url")):
                 parsed[str(name)] = MCPServerConfig(**cfg)
         return candidate, parsed
     return None, {}
@@ -178,16 +181,39 @@ class MCPClientManager:
         from mcp.client.stdio import stdio_client
 
         assert self._exit_stack is not None
-        merged_env = dict(os.environ)
-        merged_env.update(cfg.env)
-        params = StdioServerParameters(
-            command=cfg.command,
-            args=cfg.args,
-            env=merged_env,
-        )
-        read_stream, write_stream = await self._exit_stack.enter_async_context(
-            stdio_client(params)
-        )
+        if cfg.url:
+            norm_transport = cfg.transport.strip().lower()
+            use_sse = norm_transport == "sse" or cfg.url.rstrip("/").lower().endswith("/sse")
+            if use_sse:
+                from mcp.client.sse import sse_client
+
+                streams = await self._exit_stack.enter_async_context(
+                    sse_client(cfg.url, headers=cfg.headers or None)
+                )
+            else:
+                from mcp.client.streamable_http import (
+                    create_mcp_http_client,
+                    streamable_http_client,
+                )
+
+                http_client = (
+                    create_mcp_http_client(headers=cfg.headers) if cfg.headers else None
+                )
+                streams = await self._exit_stack.enter_async_context(
+                    streamable_http_client(cfg.url, http_client=http_client)
+                )
+            read_stream, write_stream = streams[0], streams[1]
+        else:
+            merged_env = dict(os.environ)
+            merged_env.update(cfg.env)
+            params = StdioServerParameters(
+                command=cfg.command,
+                args=cfg.args,
+                env=merged_env,
+            )
+            read_stream, write_stream = await self._exit_stack.enter_async_context(
+                stdio_client(params)
+            )
         session = await self._exit_stack.enter_async_context(
             ClientSession(read_stream, write_stream)
         )

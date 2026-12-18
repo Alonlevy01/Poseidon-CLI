@@ -7,7 +7,8 @@ import ipaddress
 import os
 import re
 import socket
-from urllib.parse import urlparse
+import xml.etree.ElementTree as ET
+from urllib.parse import parse_qs, urlparse
 
 import httpx
 
@@ -118,6 +119,104 @@ def run_web_search(
         results: list[dict[str, str]] = []
         chosen = source.lower().strip() or "auto"
 
+        # 2b. Bing News RSS + Google News RSS (public, zero API key — open-web articles & news)
+        if chosen in {"auto", "news"}:
+            news_limit = limit if chosen == "news" else min(3, limit)
+            seen_titles: set[str] = set()
+            # Bing News RSS includes rich article descriptions and clean destination URLs
+            try:
+                resp = client.get(
+                    "https://www.bing.com/news/search",
+                    params={"q": q, "format": "rss"},
+                    headers={"User-Agent": USER_AGENT, "Accept": "application/rss+xml, text/xml"},
+                )
+                if resp.status_code == 200 and resp.text.lstrip().startswith("<"):
+                    root = ET.fromstring(resp.text)
+                    for item in root.findall(".//item"):
+                        if len(results) >= news_limit:
+                            break
+                        title = html.unescape(str(item.findtext("title") or "")).strip()
+                        raw_link = str(item.findtext("link") or "").strip()
+                        qs_url = parse_qs(urlparse(raw_link).query).get("url", [])
+                        clean_url = qs_url[0] if qs_url else raw_link
+                        pub_date = str(item.findtext("pubDate") or "").strip()
+                        desc = html_to_clean_text(str(item.findtext("description") or ""))
+                        snippet = f"{pub_date} | {desc}".strip(" |") if pub_date else desc
+                        key = title.lower()
+                        if title and key not in seen_titles:
+                            seen_titles.add(key)
+                            results.append(
+                                {
+                                    "source": "web-news",
+                                    "title": title,
+                                    "url": clean_url,
+                                    "snippet": snippet[:280],
+                                }
+                            )
+            except (httpx.HTTPError, ET.ParseError):
+                pass
+
+            # Google News RSS fallback if Bing returned fewer than news_limit
+            if len(results) < news_limit:
+                try:
+                    resp = client.get(
+                        "https://news.google.com/rss/search",
+                        params={"q": q, "hl": "en-US", "gl": "US", "ceid": "US:en"},
+                        headers={
+                            "User-Agent": USER_AGENT,
+                            "Accept": "application/rss+xml, text/xml",
+                        },
+                    )
+                    if resp.status_code == 200 and resp.text.lstrip().startswith("<"):
+                        root = ET.fromstring(resp.text)
+                        for item in root.findall(".//item"):
+                            if len(results) >= news_limit:
+                                break
+                            title = html.unescape(str(item.findtext("title") or "")).strip()
+                            link = str(item.findtext("link") or "").strip()
+                            pub_date = str(item.findtext("pubDate") or "").strip()
+                            desc = html_to_clean_text(str(item.findtext("description") or ""))
+                            snippet = f"{pub_date} | {desc}".strip(" |") if pub_date else desc
+                            key = title.lower()
+                            if title and key not in seen_titles:
+                                seen_titles.add(key)
+                                results.append(
+                                    {
+                                        "source": "news",
+                                        "title": title,
+                                        "url": link,
+                                        "snippet": snippet[:280],
+                                    }
+                                )
+                except (httpx.HTTPError, ET.ParseError):
+                    pass
+            if chosen == "news":
+                return results[:limit]
+
+        # 2c. DuckDuckGo Instant Answer public JSON API (general topics/reference, zero API key)
+        if chosen == "auto" and len(results) < limit:
+            try:
+                resp = client.get(
+                    "https://api.duckduckgo.com/",
+                    params={"q": q, "format": "json", "no_html": 1, "skip_disambig": 1},
+                )
+                if resp.status_code == 200:
+                    ddg = resp.json()
+                    abstract = str(ddg.get("AbstractText") or "").strip()
+                    abs_url = str(ddg.get("AbstractURL") or "").strip()
+                    heading = str(ddg.get("Heading") or q).strip()
+                    if abstract and abs_url:
+                        results.append(
+                            {
+                                "source": "duckduckgo",
+                                "title": heading,
+                                "url": abs_url,
+                                "snippet": abstract[:280],
+                            }
+                        )
+            except (httpx.HTTPError, ValueError):
+                pass
+
         # 3. PyPI exact package lookup
         if chosen == "pypi":
             pkg = re.sub(r"[^a-zA-Z0-9._-]+", "", q.split()[0])
@@ -135,9 +234,9 @@ def run_web_search(
             return results
 
         # 4. StackOverflow public API (sanctioned, zero API key)
-        if chosen in {"auto", "stackoverflow"}:
+        if chosen in {"auto", "stackoverflow"} and len(results) < limit:
             try:
-                so_limit = limit if chosen == "stackoverflow" else max(2, limit // 2)
+                so_limit = limit if chosen == "stackoverflow" else max(1, (limit - len(results)))
                 resp = client.get(
                     "https://api.stackexchange.com/2.3/search/advanced",
                     params={
@@ -165,9 +264,9 @@ def run_web_search(
                 pass
 
         # 5. GitHub Repositories public API
-        if chosen in {"auto", "github"}:
+        if chosen in {"auto", "github"} and len(results) < limit:
             try:
-                gh_limit = limit if chosen == "github" else max(2, limit // 2)
+                gh_limit = limit if chosen == "github" else max(1, (limit - len(results)))
                 resp = client.get(
                     "https://api.github.com/search/repositories",
                     params={"q": q, "per_page": gh_limit, "sort": "stars"},
@@ -307,7 +406,7 @@ def register_web_tools(
         ToolDefinition(
             name="web_search",
             description=(
-                "Search public developer & documentation APIs (StackOverflow, GitHub, PyPI, "
+                "Search live public web & news (Google News RSS, StackOverflow, GitHub, PyPI, "
                 "Wikipedia; or Tavily/Brave if API key configured) for up-to-date answers."
             ),
             parameters={
@@ -316,8 +415,10 @@ def register_web_tools(
                     "query": {"type": "string", "description": "Search query."},
                     "source": {
                         "type": "string",
-                        "enum": ["auto", "stackoverflow", "github", "pypi", "wikipedia"],
-                        "description": "Optional source filter (default: auto).",
+                        "enum": ["auto", "news", "stackoverflow", "github", "pypi", "wikipedia"],
+                        "description": (
+                            "Optional source filter (default: auto; use 'news' for recent news)."
+                        ),
                     },
                     "max_results": {
                         "type": "integer",

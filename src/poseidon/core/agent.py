@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import contextvars
+import threading
 import time
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
@@ -47,13 +48,26 @@ PLAN MODE ACTIVE (READ-ONLY):
 """
 
 
+CHAT_SYSTEM_PROMPT = """You are Poseidon, a sharp, concise AI assistant in pure Chat Mode.
+
+Rules:
+1. No local workspace or filesystem is attached in Chat Mode.
+2. Answer directly, accurately, and concisely without attempting local file reads or edits.
+3. If web_search or fetch_url is available, run at most 2-3 targeted searches (never repeat
+   identical queries), then immediately synthesize a clear, cited answer from what you found.
+"""
+
+
 def build_system_prompt(
     *,
     base_prompt: str = AGENT_SYSTEM_PROMPT,
     project_memory: str = "",
     plan_mode: bool = False,
+    chat_only: bool = False,
 ) -> str:
     """Compose the static top system prompt with optional project memory and plan-mode rules."""
+    if chat_only:
+        return CHAT_SYSTEM_PROMPT.strip()
     parts = [base_prompt.strip()]
     if project_memory.strip():
         parts.append("## Project Memory (from repository rules)\n\n" + project_memory.strip())
@@ -149,6 +163,8 @@ def run_agent_loop(
     on_model_call: Callable[[int, int], None] | None = None,
     on_tool_result: Callable[[ToolEvent], None] | None = None,
     on_token: Callable[[str], None] | None = None,
+    on_thinking: Callable[[str], None] | None = None,
+    reasoning_effort: str | None = None,
     workspace_root: Path | None = None,
     tool_state: ToolSessionState | None = None,
     test_runner: TestRunner | None = None,
@@ -158,6 +174,7 @@ def run_agent_loop(
     auto_compact_tokens: int = DEFAULT_AUTO_COMPACT_TOKENS,
     shared_budget: SharedCallBudget | None = None,
     enable_reviewer: bool = False,
+    cancel_event: threading.Event | None = None,
 ) -> AgentRunResult:
     """Run the tool-calling loop with call limits, test verification, and Respan tracing."""
     if max_calls < 1:
@@ -199,6 +216,7 @@ def run_agent_loop(
         latest_tool_res: ToolExecutionResult | None = None
         latest_auto_test: TestRunResult | None = None
         total_tokens_saved = 0
+        seen_web_calls: set[tuple[str, str]] = set()
 
         def _invoke_model(
             call_number: int,
@@ -215,10 +233,16 @@ def run_agent_loop(
             }
             if on_token is not None:
                 call_kwargs["on_token"] = on_token
+            if on_thinking is not None:
+                call_kwargs["on_thinking"] = on_thinking
+            if reasoning_effort:
+                call_kwargs["reasoning_effort"] = reasoning_effort
             try:
                 resp = client.chat_completion(**call_kwargs)
             except TypeError:
                 call_kwargs.pop("on_token", None)
+                call_kwargs.pop("on_thinking", None)
+                call_kwargs.pop("reasoning_effort", None)
                 resp = client.chat_completion(**call_kwargs)
             latest_response = resp
             return {
@@ -269,11 +293,19 @@ def run_agent_loop(
             }
 
         while calls_made < call_limit:
+            if cancel_event is not None and cancel_event.is_set():
+                stop_reason = "cancelled by user"
+                if not final_text:
+                    final_text = "Stopped by user."
+                break
             if shared_budget is not None:
                 try:
                     shared_budget.reserve(owner="agent_loop", purpose=f"turn_{calls_made + 1}")
                 except BudgetExceededError as exc:
-                    stop_reason = f"reached shared model-call budget ({shared_budget.used_calls}/{shared_budget.max_calls})"
+                    stop_reason = (
+                        f"reached shared model-call budget "
+                        f"({shared_budget.used_calls}/{shared_budget.max_calls})"
+                    )
                     if not final_text:
                         final_text = str(exc)
                     break
@@ -453,6 +485,37 @@ def run_agent_loop(
                 continue
 
             for tc in response.tool_calls:
+                if cancel_event is not None and cancel_event.is_set():
+                    stop_reason = "cancelled by user"
+                    break
+                if tc.name in {"web_search", "fetch_url"}:
+                    sig = (tc.name, tc.arguments.strip())
+                    if sig in seen_web_calls:
+                        dup_msg = (
+                            f"Already ran `{tc.name}` with identical arguments earlier in this "
+                            "turn. Do not repeat it—synthesize your final answer now from the "
+                            "results already gathered."
+                        )
+                        dup_event = ToolEvent(
+                            call_index=calls_made,
+                            tool_call_id=tc.id,
+                            tool_name=tc.name,
+                            ok=False,
+                            summary="skipped duplicate web call",
+                        )
+                        tool_events.append(dup_event)
+                        if on_tool_result is not None:
+                            on_tool_result(dup_event)
+                        messages.append(
+                            {
+                                "role": "tool",
+                                "tool_call_id": tc.id,
+                                "name": tc.name,
+                                "content": dup_msg,
+                            }
+                        )
+                        continue
+                    seen_web_calls.add(sig)
                 active_tracer.run_tool_call(
                     tc.name,
                     _invoke_tool,

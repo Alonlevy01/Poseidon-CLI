@@ -96,6 +96,7 @@ def consume_openai_sse_lines(
     requested_model: str,
     elapsed: float,
     on_token: Callable[[str], None] | None = None,
+    on_thinking: Callable[[str], None] | None = None,
 ) -> ChatResponse:
     """Assemble a ChatResponse from OpenAI/OpenRouter/Ollama SSE `data: ...` lines."""
     content_parts: list[str] = []
@@ -137,6 +138,10 @@ def consume_openai_sse_lines(
         if choice.get("finish_reason"):
             finish_reason = str(choice["finish_reason"])
         delta = choice.get("delta") or {}
+
+        thinking_piece = delta.get("reasoning_content") or delta.get("reasoning")
+        if isinstance(thinking_piece, str) and thinking_piece and on_thinking is not None:
+            on_thinking(thinking_piece)
 
         piece = delta.get("content")
         if isinstance(piece, str) and piece:
@@ -344,9 +349,14 @@ class OpenRouterClient:
         tools: list[dict[str, Any]] | None = None,
         tool_choice: str | None = None,
         on_token: Callable[[str], None] | None = None,
+        on_thinking: Callable[[str], None] | None = None,
+        reasoning_effort: str | None = None,
     ) -> ChatResponse:
         """Route a chat completion to OpenRouter, Claude, Gemini, GPT, Ollama, or LM Studio."""
         provider, target_model = parse_provider_model(model)
+        norm_effort = (reasoning_effort or "").strip().lower()
+        if norm_effort not in {"off", "none", "low", "medium", "high", "xhigh"}:
+            norm_effort = ""
 
         if provider == "anthropic":
             return self._anthropic_completion(
@@ -355,6 +365,7 @@ class OpenRouterClient:
                 messages=messages,
                 temperature=temperature,
                 tools=tools,
+                reasoning_effort=norm_effort or None,
             )
 
         if provider in {"ollama", "lmstudio", "local", "openai", "gemini"}:
@@ -367,6 +378,8 @@ class OpenRouterClient:
                 tools=tools,
                 tool_choice=tool_choice,
                 on_token=on_token,
+                on_thinking=on_thinking,
+                reasoning_effort=norm_effort or None,
             )
 
         # Default: OpenRouter
@@ -408,6 +421,9 @@ class OpenRouterClient:
         if tools:
             payload["tools"] = tools
             payload["tool_choice"] = tool_choice or "auto"
+        if norm_effort in {"low", "medium", "high", "xhigh"}:
+            mapped = "high" if norm_effort == "xhigh" else norm_effort
+            payload["reasoning"] = {"effort": mapped}
 
         started = time.perf_counter()
         if on_token is not None:
@@ -431,6 +447,7 @@ class OpenRouterClient:
                         requested_model=model,
                         elapsed=time.perf_counter() - started,
                         on_token=on_token,
+                        on_thinking=on_thinking,
                     )
             except httpx.HTTPError as exc:
                 raise OpenRouterError(f"Network error contacting OpenRouter: {exc}") from exc
@@ -459,6 +476,8 @@ class OpenRouterClient:
         tools: list[dict[str, Any]] | None,
         tool_choice: str | None,
         on_token: Callable[[str], None] | None = None,
+        on_thinking: Callable[[str], None] | None = None,
+        reasoning_effort: str | None = None,
     ) -> ChatResponse:
         if provider == "ollama":
             base_url = self._ollama_base_url
@@ -507,6 +526,13 @@ class OpenRouterClient:
         if tools:
             payload["tools"] = tools
             payload["tool_choice"] = tool_choice or "auto"
+        if reasoning_effort:
+            if provider in {"lmstudio", "local"}:
+                payload["reasoning_effort"] = reasoning_effort
+            elif reasoning_effort in {"low", "medium", "high", "xhigh"}:
+                payload["reasoning_effort"] = (
+                    "high" if reasoning_effort == "xhigh" else reasoning_effort
+                )
 
         url = f"{base_url.rstrip('/')}/chat/completions"
         started = time.perf_counter()
@@ -531,6 +557,7 @@ class OpenRouterClient:
                             requested_model=full_model,
                             elapsed=time.perf_counter() - started,
                             on_token=on_token,
+                            on_thinking=on_thinking,
                         )
                 response = client.post(url, headers=headers, json=payload)
         except httpx.HTTPError as exc:
@@ -560,6 +587,7 @@ class OpenRouterClient:
         messages: list[dict[str, Any]],
         temperature: float,
         tools: list[dict[str, Any]] | None,
+        reasoning_effort: str | None = None,
     ) -> ChatResponse:
         api_key = self._secrets.resolve_key("anthropic", self._settings)
         if not api_key:
@@ -575,6 +603,12 @@ class OpenRouterClient:
             "temperature": temperature,
             "messages": anthropic_msgs,
         }
+        thinking_budgets = {"low": 1024, "medium": 2048, "high": 4096, "xhigh": 8192}
+        if reasoning_effort in thinking_budgets:
+            budget = thinking_budgets[reasoning_effort]
+            payload["thinking"] = {"type": "enabled", "budget_tokens": budget}
+            payload["temperature"] = 1.0
+            payload["max_tokens"] = max(4096, budget + 2048)
         if system_parts:
             payload["system"] = [
                 {

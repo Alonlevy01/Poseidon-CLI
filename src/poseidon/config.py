@@ -53,7 +53,7 @@ class Settings(BaseSettings):
         alias="POSEIDON_DEFAULT_MODEL",
     )
     default_max_calls: int = Field(
-        default=16,
+        default=50,
         alias="POSEIDON_MAX_CALLS",
     )
     local_max_tokens: int = Field(

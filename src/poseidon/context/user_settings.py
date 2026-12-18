@@ -20,7 +20,8 @@ class UserSettings(BaseModel):
 
     default_model: str | None = None
     custom_models: list[str] = Field(default_factory=list)
-    max_calls: int = Field(default=8, ge=1, le=30)
+    max_calls: int = Field(default=50, ge=1, le=200)
+    reasoning_effort: str = Field(default="off")
     test_timeout: int = Field(default=15, ge=1, le=300)
     sandbox_image: str = "poseidon-sandbox:dev"
     web_tools_enabled: bool = True
@@ -110,23 +111,42 @@ def add_mcp_server(
     workspace_root: Path,
     *,
     name: str,
-    command: str,
+    command: str = "",
     args: list[str] | None = None,
     env: dict[str, str] | None = None,
+    url: str = "",
+    transport: str = "stdio",
+    headers: dict[str, str] | None = None,
 ) -> dict[str, dict[str, Any]]:
-    """Add or update a stdio MCP server in `.poseidon/mcp.json`."""
+    """Add or update a stdio or HTTP/SSE MCP server in `.poseidon/mcp.json`."""
     cleaned_name = name.strip()
     if not _SAFE_SERVER_RE.match(cleaned_name):
         raise ValueError("MCP server name must be 1-48 chars using letters, digits, '-' or '_'.")
+
+    cleaned_url = url.strip()
     cleaned_cmd = command.strip()
-    if not cleaned_cmd:
-        raise ValueError("MCP server command cannot be empty.")
+    norm_transport = transport.strip().lower() or ("http" if cleaned_url else "stdio")
+    if norm_transport not in {"stdio", "http", "sse"}:
+        raise ValueError("MCP transport must be 'stdio', 'http', or 'sse'.")
+
+    if cleaned_url or norm_transport in {"http", "sse"}:
+        if not cleaned_url.startswith(("http://", "https://")):
+            raise ValueError("Remote MCP URL must start with http:// or https://.")
+        entry: dict[str, Any] = {
+            "transport": norm_transport if norm_transport in {"http", "sse"} else "http",
+            "url": cleaned_url,
+        }
+        if headers:
+            entry["headers"] = dict(headers)
+    else:
+        if not cleaned_cmd:
+            raise ValueError("MCP server command cannot be empty for stdio transport.")
+        entry = {"transport": "stdio", "command": cleaned_cmd, "args": list(args or [])}
+        if env:
+            entry["env"] = dict(env)
 
     path = workspace_root / MCP_REL_PATH
     servers = list_mcp_configs(workspace_root)
-    entry: dict[str, Any] = {"command": cleaned_cmd, "args": list(args or [])}
-    if env:
-        entry["env"] = dict(env)
     servers[cleaned_name] = entry
 
     path.parent.mkdir(parents=True, exist_ok=True)

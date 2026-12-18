@@ -200,4 +200,209 @@ def test_web_ui_resumes_terminal_session_on_connect(tmp_path: Path) -> None:
     assert missing_resp.status_code == 404
 
 
+def test_web_ui_desktop_endpoints_reviewer_call_graph_workspace_and_cors(
+    tmp_path: Path,
+) -> None:
+    ws_a = tmp_path / "ws_a"
+    ws_b = tmp_path / "ws_b"
+    ws_a.mkdir()
+    ws_b.mkdir()
+    (ws_a / "helper.py").write_text(
+        "def compute_score(x):\n    return x + 1\n",
+        encoding="utf-8",
+    )
+    (ws_a / "app.py").write_text(
+        "from helper import compute_score\n\ndef main():\n    return compute_score(41)\n",
+        encoding="utf-8",
+    )
+    (ws_b / "other.py").write_text("VALUE = 99\n", encoding="utf-8")
+
+    app = create_web_app(workspace=ws_a, settings=Settings())
+    client = TestClient(app)
+
+    # 1. Opt-in reviewer & thinking effort + higher max_calls via /api/settings and slash commands
+    assert client.get("/api/state").json()["enable_reviewer"] is False
+    assert client.get("/api/state").json()["reasoning_effort"] == "off"
+    assert client.get("/api/state").json()["max_calls"] == 50
+    assert client.get("/api/state").json()["context_limit_tokens"] >= 32000
+    upd = client.post(
+        "/api/settings",
+        json={"enable_reviewer": True, "reasoning_effort": "high", "max_calls": 100},
+    )
+    assert upd.status_code == 200
+    assert upd.json()["enable_reviewer"] is True
+    assert upd.json()["reasoning_effort"] == "high"
+    assert upd.json()["max_calls"] == 100
+    cancel_resp = client.post("/api/cancel")
+    assert cancel_resp.status_code == 200
+    assert cancel_resp.json()["ok"] is True
+
+    # Remote HTTP MCP server config persists cleanly to .poseidon/mcp.json
+    mcp_add = client.post(
+        "/api/mcp/add",
+        json={
+            "name": "blender",
+            "transport": "http",
+            "url": "http://127.0.0.1:9876/mcp",
+        },
+    )
+    assert mcp_add.status_code == 200
+    from poseidon.mcp.client import load_mcp_config
+
+    _, loaded_mcp = load_mcp_config(ws_a)
+    assert "blender" in loaded_mcp
+    assert loaded_mcp["blender"].url == "http://127.0.0.1:9876/mcp"
+    assert loaded_mcp["blender"].transport == "http"
+
+    # /graph slash command & Pure Chat Mode (/mode chat hides workspace files)
+    graph_cmd = client.post("/api/command", json={"command": "/graph compute_score"}).json()
+    assert graph_cmd["ok"] is True
+    assert "compute_score" in graph_cmd["code"]
+
+    chat_mode = client.post("/api/command", json={"command": "/mode chat"}).json()
+    assert chat_mode["ok"] is True
+    assert chat_mode["state"]["mode"] == "chat"
+    assert chat_mode["state"]["files"] == []
+    assert chat_mode["state"]["memory_sources"] == []
+
+    # Switch back to agent mode so subsequent workspace assertions see files
+    client.post("/api/command", json={"command": "/mode agent"})
+    rev_off = client.post("/api/command", json={"command": "/reviewer off"}).json()
+    assert rev_off["ok"] is True
+    assert rev_off["state"]["enable_reviewer"] is False
+    think_low = client.post("/api/command", json={"command": "/thinking low"}).json()
+    assert think_low["ok"] is True
+    assert think_low["state"]["reasoning_effort"] == "low"
+
+    # 2. Deterministic call-graph API (overview, path, and symbol)
+    cg_all = client.get("/api/call-graph")
+    assert cg_all.status_code == 200
+    assert cg_all.json()["files_scanned"] == 2
+    assert "app.py" in cg_all.json()["imports"]
+
+    cg_sym = client.get("/api/call-graph", params={"symbol": "compute_score"})
+    assert cg_sym.status_code == 200
+    assert len(cg_sym.json()["definitions"]) == 1
+    assert len(cg_sym.json()["callers"]) == 1
+    assert cg_sym.json()["callers"][0]["caller_path"] == "app.py"
+
+    cg_file = client.get("/api/call-graph", params={"path": "app.py"})
+    assert cg_file.status_code == 200
+    assert cg_file.json()["imports"] == ["helper.py"]
+
+    # 3. Git-diff endpoint handles non-git workspace gracefully
+    diff_resp = client.get("/api/git-diff")
+    assert diff_resp.status_code == 200
+    assert diff_resp.json()["available"] is False
+
+    # 4. Workspace switching validates paths and reloads workspace files
+    bad_ws = client.post("/api/workspace", json={"path": str(tmp_path / "missing")})
+    assert bad_ws.status_code == 400
+    ok_ws = client.post("/api/workspace", json={"path": str(ws_b)})
+    assert ok_ws.status_code == 200
+    assert ok_ws.json()["state"]["files"] == ["other.py"]
+
+    # 5. CORS allows local Tauri origins and blocks external origins
+    tauri_preflight = client.options(
+        "/api/state",
+        headers={
+            "Origin": "http://tauri.localhost",
+            "Access-Control-Request-Method": "GET",
+        },
+    )
+    assert tauri_preflight.headers.get("access-control-allow-origin") == "http://tauri.localhost"
+
+    evil_preflight = client.options(
+        "/api/state",
+        headers={
+            "Origin": "https://evil.example.com",
+            "Access-Control-Request-Method": "GET",
+        },
+    )
+    assert "access-control-allow-origin" not in evil_preflight.headers
+
+
+def test_web_ui_streams_tokens_and_runs_reviewer_over_websocket(
+    tmp_path: Path, monkeypatch
+) -> None:
+    from poseidon.llm.openrouter import ChatResponse, TokenUsage
+
+    (tmp_path / "calc.py").write_text("def add(a, b):\n    return a + b\n", encoding="utf-8")
+
+    class _StreamingFakeClient:
+        def __init__(self, *_args, **_kwargs) -> None:
+            self._calls = 0
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args) -> None:
+            pass
+
+        def validate_tool_model(self, _model_id: str) -> dict[str, object]:
+            return {"id": "fake", "local": True}
+
+        def chat_completion(
+            self,
+            *,
+            model: str,
+            messages: list[dict[str, object]],
+            temperature: float = 0.2,
+            tools=None,
+            tool_choice=None,
+            on_token=None,
+            on_thinking=None,
+            reasoning_effort=None,
+        ) -> ChatResponse:
+            self._calls += 1
+            if self._calls == 1:
+                if on_thinking is not None:
+                    on_thinking("Planning reply...")
+                if on_token is not None:
+                    on_token("Hello ")
+                    on_token("Poseidon!")
+                return ChatResponse(
+                    model=model,
+                    content="Hello Poseidon!",
+                    tool_calls=[],
+                    usage=TokenUsage(prompt_tokens=10, completion_tokens=5, total_tokens=15),
+                    elapsed_seconds=0.05,
+                    finish_reason="stop",
+                )
+            return ChatResponse(
+                model=model,
+                content='{"approved": true, "severity": "none", "issues": [], "summary": "ok"}',
+                tool_calls=[],
+                usage=TokenUsage(total_tokens=5),
+                elapsed_seconds=0.01,
+                finish_reason="stop",
+            )
+
+    import poseidon.web.server as srv
+
+    monkeypatch.setattr(srv, "OpenRouterClient", _StreamingFakeClient)
+
+    app = create_web_app(workspace=tmp_path, settings=Settings(), model="lmstudio:qwen4-35b-a3b")
+    client = TestClient(app)
+
+    events: list[dict[str, object]] = []
+    with client.websocket_connect("/ws") as ws:
+        events.append(ws.receive_json())  # connected
+        ws.send_json({"type": "prompt", "prompt": "Say hello"})
+        for _ in range(10):
+            ev = ws.receive_json()
+            events.append(ev)
+            if ev.get("type") in {"run_complete", "error"}:
+                break
+
+    thinking_deltas = [e["delta"] for e in events if e.get("type") == "thinking"]
+    assert thinking_deltas == ["Planning reply..."]
+    token_deltas = [e["delta"] for e in events if e.get("type") == "token"]
+    assert token_deltas == ["Hello ", "Poseidon!"]
+    done = [e for e in events if e.get("type") == "run_complete"]
+    assert len(done) == 1
+    assert done[0]["result"]["final_response"] == "Hello Poseidon!"
+
+
+
 

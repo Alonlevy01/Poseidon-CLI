@@ -33,3 +33,9 @@ htmlcov/
 Thumbs.db
 .vscode/
 .idea/
+
+# Desktop app (Tauri v2 + React)
+desktop/node_modules/
+desktop/dist/
+desktop/src-tauri/target/
+desktop/src-tauri/gen/

@@ -192,6 +192,14 @@ def _render_single_file_result(result: SingleFileResult, *, show_code: bool = Tr
     metrics.add_row("[bold]Output tokens:[/bold]", _format_output_tokens(result.usage))
     metrics.add_row("[bold]Total tokens:[/bold]", _format_metric(result.usage.total_tokens))
     metrics.add_row("[bold]Cost (USD):[/bold]", _format_cost(result.usage.cost_usd))
+    if result.review_report is not None and not result.review_report.skipped_reason:
+        console.print(
+            Panel(
+                result.review_report.format_for_agent(),
+                title="[bold cyan]Opt-In Code Review[/bold cyan]",
+                border_style="green" if result.review_report.approved else "yellow",
+            )
+        )
     console.print(metrics)
 
     if show_code:
@@ -262,6 +270,14 @@ def _render_diff_result(result: DiffEditResult) -> None:
     metrics.add_row("[bold]Output tokens:[/bold]", _format_metric(result.total_output_tokens))
     metrics.add_row("[bold]Total tokens:[/bold]", _format_metric(result.total_tokens))
     metrics.add_row("[bold]Cost (USD):[/bold]", _format_cost(result.total_cost_usd))
+    if result.review_report is not None and not result.review_report.skipped_reason:
+        console.print(
+            Panel(
+                result.review_report.format_for_agent(),
+                title="[bold cyan]Opt-In Code Review[/bold cyan]",
+                border_style="green" if result.review_report.approved else "yellow",
+            )
+        )
     console.print(metrics)
 
 
@@ -302,6 +318,14 @@ def _render_agent_result(result: AgentRunResult) -> None:
         else "[dim]disabled (set RESPAN_API_KEY to enable)[/dim]"
     )
     metrics.add_row("[bold]Respan trace:[/bold]", trace_label)
+    if result.review_report is not None and not result.review_report.skipped_reason:
+        console.print(
+            Panel(
+                result.review_report.format_for_agent(),
+                title="[bold cyan]Opt-In Code Review[/bold cyan]",
+                border_style="green" if result.review_report.approved else "yellow",
+            )
+        )
     console.print(metrics)
 
 
@@ -324,65 +348,92 @@ def _run_agent_with_ui(
     enable_web_tools: bool = True,
     sandbox_image: str | None = None,
     user_images: list[dict[str, str]] | None = None,
+    enable_reviewer: bool = False,
+    reasoning_effort: str = "off",
+    chat_only: bool = False,
 ) -> AgentRunResult:
     """Execute the native tool-calling agent with live progress, diff preview, and Docker tests."""
     registry = ToolRegistry()
     hooks = HookManager()
     state = tool_state if tool_state is not None else ToolSessionState()
-    test_runner = DockerTestRunner(
-        image=sandbox_image or settings.sandbox_image,
-        timeout_seconds=test_timeout,
+    test_runner = (
+        None
+        if chat_only
+        else DockerTestRunner(
+            image=sandbox_image or settings.sandbox_image,
+            timeout_seconds=test_timeout,
+        )
     )
-    semantic_index = SemanticCodeIndex(
-        workspace,
-        FastEmbedProvider(
-            model_name=settings.embedding_model,
-            cache_dir=settings.embedding_cache_dir,
-        ),
-    )
-
-    register_core_tools(
-        registry=registry,
-        workspace=workspace,
-        state=state,
-        confirm_patch=lambda d: _preview_diff(d, auto_approve=auto_approve),
-        test_runner=test_runner,
-        on_test_result=_render_test_result,
-        semantic_index=semantic_index,
-        checkpoints=checkpoints,
-        hooks=hooks,
-        protect_tests=True,
-        read_only=plan_mode,
-        dry_run=dry_run,
-        enable_web_tools=enable_web_tools,
-        tavily_api_key=settings.tavily_api_key.get_secret_value(),
-        brave_api_key=settings.brave_api_key.get_secret_value(),
-    )
-    register_subagent_tool(
-        registry=registry,
-        workspace=workspace,
-        client=client,
-        model=model,
-        semantic_index=semantic_index,
-    )
-
-    plugin_report = load_workspace_plugins(workspace=workspace, registry=registry, hooks=hooks)
-    for warn in plugin_report.warnings:
-        console.print(f"[yellow]Plugin warning:[/yellow] {warn}")
-
     mcp_manager = MCPClientManager()
-    mcp_report = mcp_manager.connect_and_register(workspace_root=workspace.root, registry=registry)
-    for warn in mcp_report.warnings:
-        console.print(f"[yellow]MCP warning:[/yellow] {warn}")
 
-    memory = load_project_memory(workspace.root)
-    sys_prompt = build_system_prompt(project_memory=memory.content, plan_mode=plan_mode)
+    if chat_only:
+        if enable_web_tools:
+            from poseidon.tools.web_tools import register_web_tools
+
+            register_web_tools(
+                registry,
+                tavily_api_key=settings.tavily_api_key.get_secret_value(),
+                brave_api_key=settings.brave_api_key.get_secret_value(),
+            )
+        sys_prompt = build_system_prompt(chat_only=True)
+    else:
+        semantic_index = SemanticCodeIndex(
+            workspace,
+            FastEmbedProvider(
+                model_name=settings.embedding_model,
+                cache_dir=settings.embedding_cache_dir,
+            ),
+        )
+
+        register_core_tools(
+            registry=registry,
+            workspace=workspace,
+            state=state,
+            confirm_patch=lambda d: _preview_diff(d, auto_approve=auto_approve),
+            test_runner=test_runner,
+            on_test_result=_render_test_result,
+            semantic_index=semantic_index,
+            checkpoints=checkpoints,
+            hooks=hooks,
+            protect_tests=True,
+            read_only=plan_mode,
+            dry_run=dry_run,
+            enable_web_tools=enable_web_tools,
+            tavily_api_key=settings.tavily_api_key.get_secret_value(),
+            brave_api_key=settings.brave_api_key.get_secret_value(),
+        )
+        register_subagent_tool(
+            registry=registry,
+            workspace=workspace,
+            client=client,
+            model=model,
+            semantic_index=semantic_index,
+        )
+
+        plugin_report = load_workspace_plugins(
+            workspace=workspace, registry=registry, hooks=hooks
+        )
+        for warn in plugin_report.warnings:
+            console.print(f"[yellow]Plugin warning:[/yellow] {warn}")
+
+        mcp_report = mcp_manager.connect_and_register(
+            workspace_root=workspace.root, registry=registry
+        )
+        for warn in mcp_report.warnings:
+            console.print(f"[yellow]MCP warning:[/yellow] {warn}")
+
+        memory = load_project_memory(workspace.root)
+        sys_prompt = build_system_prompt(project_memory=memory.content, plan_mode=plan_mode)
+
     if conversation_history and conversation_history[0].get("role") == "system":
         conversation_history[0]["content"] = sys_prompt
 
     def _on_model_call(call_num: int, limit: int) -> None:
-        tag = " (plan)" if plan_mode else ""
-        console.print(f"[dim]→ Model call {call_num}/{limit}{tag} ({model})...[/dim]")
+        tag = " (chat)" if chat_only else (" (plan)" if plan_mode else "")
+        think_tag = f" [think:{reasoning_effort}]" if reasoning_effort != "off" else ""
+        console.print(
+            f"[dim]→ Model call {call_num}/{limit}{tag}{think_tag} ({model})...[/dim]"
+        )
 
     def _on_tool_result(event: ToolEvent) -> None:
         icon = "[green]✓[/green]" if event.ok else "[red]✗[/red]"
@@ -403,13 +454,15 @@ def _run_agent_with_ui(
             conversation_history=conversation_history,
             on_model_call=_on_model_call,
             on_tool_result=_on_tool_result,
-            workspace_root=workspace.root,
+            reasoning_effort=reasoning_effort,
+            workspace_root=None if chat_only else workspace.root,
             tool_state=state,
             test_runner=test_runner,
-            on_test_result=_render_test_result,
+            on_test_result=None if chat_only else _render_test_result,
             system_prompt=sys_prompt,
             user_images=user_images,
             auto_compact_tokens=settings.auto_compact_tokens,
+            enable_reviewer=False if chat_only else enable_reviewer,
         )
     finally:
         mcp_manager.close()
@@ -1570,6 +1623,8 @@ def _start_interactive_session(
     goal_max_iterations = user_cfg.goal_max_iterations
     auto_approve = yes
     plan_mode = plan
+    enable_reviewer = False
+    reasoning_effort = user_cfg.reasoning_effort
 
     session_store = SessionStore(guard.root)
     session_id = generate_session_id()
@@ -1631,21 +1686,25 @@ def _start_interactive_session(
             session_id=session_id,
         )
         console.print(
-            f"[dim]Mode: {mode} | Max calls: {call_limit} | Test timeout: {effective_timeout}s | "
-            f"Auto-edit: {auto_approve} | Dry-run: {dry_run}[/dim]"
+            f"[dim]Mode: {mode} | Max calls: {call_limit} | Thinking: {reasoning_effort} | "
+            f"Reviewer: {'ON' if enable_reviewer else 'OFF'} | Auto-edit: {auto_approve}[/dim]"
         )
         console.print(
-            "[dim]Commands: /goal, /ui, /plan, /commit, /doctor, /cost, /cmd, /settings, "
-            "/providers, /local, /key, /mcp, /web, /search, /grep, /compact, /undo, /checkpoints, "
-            "/save, /resume, /sessions, /memory, /init, /tools, /test, /model, /limit, /auto, "
-            "/clear, /files, /exit[/dim]\n"
+            "[dim]Commands: /goal, /ui, /plan, /reviewer, /thinking, /graph, /commit, /doctor, "
+            "/cost, /cmd, /settings, /providers, /local, /key, /mcp, /web, /search, /grep, "
+            "/compact, /undo, /checkpoints, /save, /resume, /sessions, /memory, /init, /tools, "
+            "/test, /model, /limit, /auto, /mode, /clear, /files, /exit[/dim]\n"
         )
 
         while True:
             prompt_label = (
-                "[bold magenta]poseidon (plan)>[/bold magenta]"
-                if plan_mode
-                else "[bold cyan]poseidon>[/bold cyan]"
+                "[bold blue]poseidon (chat)>[/bold blue]"
+                if mode == "chat"
+                else (
+                    "[bold magenta]poseidon (plan)>[/bold magenta]"
+                    if plan_mode
+                    else "[bold cyan]poseidon>[/bold cyan]"
+                )
             )
             try:
                 user_input = Prompt.ask(prompt_label).strip()
@@ -2139,13 +2198,21 @@ def _start_interactive_session(
                     else:
                         tbl = Table(title="Configured MCP Servers", border_style="cyan")
                         tbl.add_column("Name", style="cyan")
-                        tbl.add_column("Command", style="white")
+                        tbl.add_column("Transport", style="magenta")
+                        tbl.add_column("Command / URL", style="white")
                         for sname, sentry in cfgs.items():
-                            cmdline = (
-                                f"{sentry.get('command', '')} "
-                                f"{' '.join(sentry.get('args', []))}"
-                            ).strip()
-                            tbl.add_row(sname, cmdline)
+                            tr = sentry.get("transport") or (
+                                "http" if sentry.get("url") else "stdio"
+                            )
+                            target_line = (
+                                str(sentry.get("url"))
+                                if sentry.get("url")
+                                else (
+                                    f"{sentry.get('command', '')} "
+                                    f"{' '.join(sentry.get('args', []))}"
+                                ).strip()
+                            )
+                            tbl.add_row(sname, str(tr), target_line)
                         console.print(tbl)
                     continue
                 try:
@@ -2155,12 +2222,25 @@ def _start_interactive_session(
                     continue
                 if mtokens[0].lower() == "add" and len(mtokens) >= 3:
                     try:
-                        add_mcp_server(
-                            guard.root,
-                            name=mtokens[1],
-                            command=mtokens[2],
-                            args=mtokens[3:],
-                        )
+                        if mtokens[2] in {"--url", "--http", "--sse"} and len(mtokens) >= 4:
+                            tr = (
+                                "sse"
+                                if mtokens[2] == "--sse" or "--sse" in mtokens[4:]
+                                else "http"
+                            )
+                            add_mcp_server(
+                                guard.root,
+                                name=mtokens[1],
+                                url=mtokens[3],
+                                transport=tr,
+                            )
+                        else:
+                            add_mcp_server(
+                                guard.root,
+                                name=mtokens[1],
+                                command=mtokens[2],
+                                args=mtokens[3:],
+                            )
                         console.print(
                             f"[green]✓ Added MCP server[/green] [cyan]{mtokens[1]}[/cyan]."
                         )
@@ -2175,6 +2255,7 @@ def _start_interactive_session(
                 else:
                     console.print(
                         "[yellow]Usage: /mcp | /mcp add <name> <cmd> [args...] | "
+                        "/mcp add <name> --url <http://...> [--sse] | "
                         "/mcp remove <name>[/yellow]"
                     )
                 continue
@@ -2373,13 +2454,61 @@ def _start_interactive_session(
             if user_input.startswith("/limit"):
                 parts = user_input.split()
                 if len(parts) == 2 and parts[1].isdigit() and int(parts[1]) >= 1:
-                    call_limit = max(1, min(int(parts[1]), 30))
+                    call_limit = max(1, min(int(parts[1]), 200))
                     cur = user_settings_store.load()
                     cur.max_calls = call_limit
                     user_settings_store.save(cur)
                     console.print(f"[green]Model-call limit set to:[/green] {call_limit}")
                 else:
-                    console.print("[yellow]Usage: /limit <positive_integer>[/yellow]")
+                    console.print("[yellow]Usage: /limit <positive_integer> (1-200)[/yellow]")
+                continue
+            if user_input == "/reviewer" or user_input.startswith("/reviewer "):
+                arg_rev = user_input[9:].strip().lower()
+                if arg_rev in {"on", "true", "1"}:
+                    enable_reviewer = True
+                elif arg_rev in {"off", "false", "0"}:
+                    enable_reviewer = False
+                elif not arg_rev:
+                    enable_reviewer = not enable_reviewer
+                else:
+                    console.print("[yellow]Usage: /reviewer [on|off][/yellow]")
+                    continue
+                console.print(
+                    f"[green]Opt-In Reviewer:[/green] {'ON' if enable_reviewer else 'OFF'}"
+                )
+                continue
+            if user_input == "/thinking" or user_input.startswith("/thinking "):
+                arg_th = user_input[9:].strip().lower()
+                valid_levels = {"off", "low", "medium", "high", "xhigh"}
+                if not arg_th:
+                    console.print(
+                        f"[cyan]Thinking effort:[/cyan] {reasoning_effort} "
+                        "(options: off|low|medium|high|xhigh)"
+                    )
+                elif arg_th in valid_levels:
+                    reasoning_effort = arg_th
+                    cur = user_settings_store.load()
+                    cur.reasoning_effort = reasoning_effort
+                    user_settings_store.save(cur)
+                    console.print(f"[green]Thinking effort set to:[/green] {reasoning_effort}")
+                else:
+                    console.print("[yellow]Usage: /thinking <off|low|medium|high|xhigh>[/yellow]")
+                continue
+            if user_input == "/graph" or user_input.startswith("/graph "):
+                from poseidon.indexing.call_graph import build_workspace_call_graph
+
+                arg_g = user_input[6:].strip()
+                cg = build_workspace_call_graph(guard)
+                if not arg_g:
+                    console.print(
+                        f"[cyan]Call Graph:[/cyan] {cg.files_scanned} .py files, "
+                        f"{len(cg.functions)} symbols, {len(cg.edges)} edges "
+                        f"({cg.elapsed_ms:.1f}ms). Pass a symbol or .py path to inspect."
+                    )
+                elif arg_g.endswith(".py"):
+                    console.print(cg.format_file_imports(arg_g))
+                else:
+                    console.print(cg.format_symbol_query(arg_g))
                 continue
             if user_input.startswith("/timeout"):
                 parts = user_input.split()
@@ -2402,11 +2531,16 @@ def _start_interactive_session(
                 continue
             if user_input.startswith("/mode"):
                 parts = user_input.split()
-                if len(parts) == 2 and parts[1] in {"agent", "diff", "whole"}:
+                if len(parts) == 2 and parts[1] in {"agent", "diff", "whole", "chat"}:
                     mode = parts[1]
-                    console.print(f"[green]Mode switched to:[/green] {mode}")
+                    note = (
+                        " (pure chat — no workspace folder/file access)"
+                        if mode == "chat"
+                        else ""
+                    )
+                    console.print(f"[green]Mode switched to:[/green] {mode}{note}")
                 else:
-                    console.print("[yellow]Usage: /mode <agent|diff|whole>[/yellow]")
+                    console.print("[yellow]Usage: /mode <agent|diff|whole|chat>[/yellow]")
                 continue
 
             if user_input.startswith("/"):
@@ -2419,18 +2553,20 @@ def _start_interactive_session(
                     )
                     user_input = expanded_prompt
 
-            mention_exp = expand_file_mentions(user_input, guard, tool_state)
-            if mention_exp.loaded_files:
-                console.print(
-                    f"[dim]📎 Attached @file context: {', '.join(mention_exp.loaded_files)}[/dim]"
-                )
-                user_input = mention_exp.expanded_prompt
-            if mention_exp.images:
-                img_names = ", ".join(img["name"] for img in mention_exp.images)
-                console.print(f"[dim]🖼 Attached vision image(s): {img_names}[/dim]")
+            mention_images: list[dict[str, str]] | None = None
+            if mode != "chat":
+                mention_exp = expand_file_mentions(user_input, guard, tool_state)
+                if mention_exp.loaded_files:
+                    loaded_csv = ", ".join(mention_exp.loaded_files)
+                    console.print(f"[dim]📎 Attached @file context: {loaded_csv}[/dim]")
+                    user_input = mention_exp.expanded_prompt
+                if mention_exp.images:
+                    img_names = ", ".join(img["name"] for img in mention_exp.images)
+                    console.print(f"[dim]🖼 Attached vision image(s): {img_names}[/dim]")
+                    mention_images = mention_exp.images
 
             try:
-                if mode == "agent":
+                if mode in {"agent", "chat"}:
                     agent_res = _run_agent_with_ui(
                         client=client,
                         workspace=guard,
@@ -2448,7 +2584,10 @@ def _start_interactive_session(
                         dry_run=dry_run,
                         enable_web_tools=web_tools_enabled,
                         sandbox_image=sandbox_image,
-                        user_images=mention_exp.images or None,
+                        user_images=mention_images,
+                        enable_reviewer=enable_reviewer,
+                        reasoning_effort=reasoning_effort,
+                        chat_only=(mode == "chat"),
                     )
                     sess_turns += 1
                     sess_prompt_tok += agent_res.usage.prompt_tokens or 0
