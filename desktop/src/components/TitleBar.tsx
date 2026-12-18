@@ -113,7 +113,7 @@ export function TitleBar({
   return (
     <header
       data-tauri-drag-region
-      className="flex h-10 shrink-0 select-none items-center justify-between border-b border-white/[0.07] bg-[#0D0D10] pl-2.5 text-xs"
+      className="flex h-10 shrink-0 select-none items-center justify-between border-b border-sky-400/[0.15] bg-gradient-to-r from-[#08142B] via-[#0A1833] to-[#08142B] pl-2.5 text-xs shadow-[inset_0_1px_0_rgba(56,189,248,0.16)]"
     >
       {/* Left: Sidebar Toggle + Clean Breadcrumb */}
       <div className="flex min-w-0 items-center gap-1.5" data-tauri-drag-region>
@@ -123,8 +123,8 @@ export function TitleBar({
           title={sidebarOpen ? "Hide Sidebar (Ctrl+B)" : "Show Sidebar (Ctrl+B)"}
           className={`rounded-md p-1.5 transition ${
             sidebarOpen
-              ? "text-zinc-300 hover:bg-white/[0.06]"
-              : "text-zinc-500 hover:bg-white/[0.06] hover:text-zinc-200"
+              ? "bg-sky-500/[0.12] text-sky-200 hover:bg-sky-500/[0.2]"
+              : "text-slate-400 hover:bg-sky-400/[0.1] hover:text-sky-100"
           }`}
         >
           <PanelLeft className="h-3.5 w-3.5" />
@@ -134,13 +134,15 @@ export function TitleBar({
           <img
             src={poseidonLogo}
             alt="Poseidon"
-            className="h-4 w-4 rounded object-cover"
+            className="h-4.5 w-4.5 rounded object-cover ring-1 ring-sky-400/30"
             draggable={false}
           />
-          <span className="font-medium tracking-tight text-zinc-200">Poseidon</span>
+          <span className="bg-gradient-to-r from-sky-200 via-cyan-200 to-blue-300 bg-clip-text font-semibold tracking-tight text-transparent">
+            Poseidon
+          </span>
         </div>
 
-        <span className="text-zinc-700">/</span>
+        <span className="text-sky-700">/</span>
 
         <button
           type="button"
@@ -150,14 +152,14 @@ export function TitleBar({
               ? "Pure Chat Mode (no folder attached) — click to open a workspace"
               : state?.workspace || "Switch Workspace Folder"
           }
-          className="flex max-w-[190px] items-center gap-1 rounded-md px-1.5 py-1 text-zinc-300 transition hover:bg-white/[0.06] hover:text-zinc-100"
+          className="flex max-w-[190px] items-center gap-1 rounded-md px-1.5 py-1 text-sky-100/90 transition hover:bg-sky-400/[0.12] hover:text-white"
         >
           <span className="truncate font-mono text-[11.5px]">
             {state?.mode === "chat"
               ? "Chat Only"
               : state?.workspace_folder || "Workspace"}
           </span>
-          <ChevronDown className="h-3 w-3 shrink-0 text-zinc-500" />
+          <ChevronDown className="h-3 w-3 shrink-0 text-sky-400/75" />
         </button>
       </div>
 
@@ -166,13 +168,13 @@ export function TitleBar({
         <button
           type="button"
           onClick={onOpenPalette}
-          className="flex h-7 w-full max-w-sm items-center justify-between gap-2 rounded-md border border-white/[0.07] bg-[#09090B]/90 px-2.5 text-[11.5px] text-zinc-500 transition hover:border-white/[0.14] hover:text-zinc-300"
+          className="flex h-7 w-full max-w-sm items-center justify-between gap-2 rounded-md border border-sky-400/[0.18] bg-[#060E1F]/90 px-2.5 text-[11.5px] text-slate-400 transition hover:border-sky-400/40 hover:bg-[#081329] hover:text-sky-100"
         >
           <span className="flex items-center gap-2 truncate">
-            <Search className="h-3 w-3 shrink-0 text-zinc-600" />
+            <Search className="h-3 w-3 shrink-0 text-sky-400/70" />
             <span className="truncate">Search commands, files, sessions...</span>
           </span>
-          <kbd className="shrink-0 rounded border border-white/[0.08] bg-[#131317] px-1.5 py-0.5 font-mono text-[10px] text-zinc-400">
+          <kbd className="shrink-0 rounded border border-sky-400/20 bg-[#0D1E3B] px-1.5 py-0.5 font-mono text-[10px] text-sky-200">
             Ctrl+K
           </kbd>
         </button>
@@ -185,7 +187,7 @@ export function TitleBar({
             type="button"
             onClick={onOpenSettings}
             title="Engine & Provider Settings"
-            className="flex items-center gap-1.5 rounded-md px-2 py-1 text-[11px] text-zinc-300 transition hover:bg-white/[0.06]"
+            className="flex items-center gap-1.5 rounded-md border border-sky-400/[0.14] bg-sky-500/[0.08] px-2 py-1 text-[11px] text-sky-100 transition hover:border-sky-400/35 hover:bg-sky-500/[0.15]"
           >
             <span
               className={`h-1.5 w-1.5 rounded-full ${
@@ -207,8 +209,8 @@ export function TitleBar({
             title="Toggle Read-Only Plan Mode (/plan)"
             className={`rounded-md px-2 py-1 text-[11px] font-medium transition ${
               state?.plan_mode
-                ? "bg-amber-500/15 text-amber-300 ring-1 ring-inset ring-amber-500/30"
-                : "text-zinc-500 hover:bg-white/[0.06] hover:text-zinc-300"
+                ? "bg-amber-500/15 text-amber-300 ring-1 ring-inset ring-amber-400/35"
+                : "text-slate-400 hover:bg-sky-400/[0.1] hover:text-sky-100"
             }`}
           >
             Plan Mode: {state?.plan_mode ? "ON" : "OFF"}
@@ -220,8 +222,8 @@ export function TitleBar({
             title="Toggle Opt-In Post-Edit Reviewer (/reviewer)"
             className={`rounded-md px-2 py-1 text-[11px] font-medium transition ${
               state?.enable_reviewer
-                ? "bg-cyan-500/15 text-cyan-300 ring-1 ring-inset ring-cyan-500/30"
-                : "text-zinc-500 hover:bg-white/[0.06] hover:text-zinc-300"
+                ? "bg-sky-500/20 text-sky-200 ring-1 ring-inset ring-sky-400/40"
+                : "text-slate-400 hover:bg-sky-400/[0.1] hover:text-sky-100"
             }`}
           >
             Reviewer: {state?.enable_reviewer ? "ON" : "Opt-in"}
@@ -233,8 +235,8 @@ export function TitleBar({
             title="Toggle Inspector / Diff Pane (Ctrl+\)"
             className={`relative ml-0.5 rounded-md p-1.5 transition ${
               diffPaneOpen
-                ? "bg-white/[0.08] text-zinc-100"
-                : "text-zinc-500 hover:bg-white/[0.06] hover:text-zinc-200"
+                ? "bg-sky-500/[0.16] text-sky-200 ring-1 ring-inset ring-sky-400/25"
+                : "text-slate-400 hover:bg-sky-400/[0.1] hover:text-sky-100"
             }`}
           >
             <PanelRight className="h-3.5 w-3.5" />
@@ -248,7 +250,7 @@ export function TitleBar({
             onClick={onOpenSettings}
             title="Settings"
             aria-label="Settings"
-            className="rounded-md p-1.5 text-zinc-500 transition hover:bg-white/[0.06] hover:text-zinc-200"
+            className="rounded-md p-1.5 text-slate-400 transition hover:bg-sky-400/[0.1] hover:text-sky-100"
           >
             <Settings className="h-3.5 w-3.5" />
           </button>
@@ -256,12 +258,12 @@ export function TitleBar({
 
         {/* Native Windows 11 Window Controls (hidden in browser WebApp mode) */}
         {isTauriEnv() && (
-          <div className="flex h-full items-center border-l border-white/[0.06]">
+          <div className="flex h-full items-center border-l border-sky-400/[0.12]">
             <button
               type="button"
               onClick={handleMinimize}
               aria-label="Minimize"
-              className="flex h-full w-11 items-center justify-center text-zinc-400 transition hover:bg-white/[0.07] hover:text-zinc-100"
+              className="flex h-full w-11 items-center justify-center text-slate-400 transition hover:bg-sky-400/[0.12] hover:text-sky-100"
             >
               <Minus className="h-3.5 w-3.5" />
             </button>
@@ -269,7 +271,7 @@ export function TitleBar({
               type="button"
               onClick={handleMaximize}
               aria-label={maximized ? "Restore" : "Maximize"}
-              className="flex h-full w-11 items-center justify-center text-zinc-400 transition hover:bg-white/[0.07] hover:text-zinc-100"
+              className="flex h-full w-11 items-center justify-center text-slate-400 transition hover:bg-sky-400/[0.12] hover:text-sky-100"
             >
               {maximized ? <Copy className="h-3 w-3" /> : <Square className="h-3 w-3" />}
             </button>
@@ -277,7 +279,7 @@ export function TitleBar({
               type="button"
               onClick={handleClose}
               aria-label="Close"
-              className="flex h-full w-11 items-center justify-center text-zinc-400 transition hover:bg-rose-600 hover:text-white"
+              className="flex h-full w-11 items-center justify-center text-slate-400 transition hover:bg-rose-600 hover:text-white"
             >
               <X className="h-3.5 w-3.5" />
             </button>

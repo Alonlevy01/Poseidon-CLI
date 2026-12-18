@@ -226,7 +226,7 @@ export function App() {
   }, [updateSettings, dismissWorkspacePicker]);
 
   return (
-    <div className="flex h-screen w-screen flex-col overflow-hidden bg-[#09090B] text-zinc-100">
+    <div className="flex h-screen w-screen flex-col overflow-hidden bg-[#060D1A] text-slate-100">
       <TitleBar
         state={state}
         providers={providers}
@@ -363,7 +363,7 @@ export function App() {
       {/* Browser-mode Folder Path Picker Modal */}
       {folderModalOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#020817]/75 p-4 backdrop-blur-xs"
           onClick={() => setFolderModalOpen(false)}
         >
           <form
@@ -373,10 +373,10 @@ export function App() {
               await handleSwitchWorkspace(folderPathDraft.trim());
             }}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md rounded-xl border border-white/[0.1] bg-[#111115] p-5 shadow-2xl"
+            className="w-full max-w-md rounded-xl border border-sky-400/20 bg-[#0B172D] p-5 shadow-2xl"
           >
-            <h3 className="text-sm font-semibold text-zinc-100">Open Workspace Folder</h3>
-            <p className="mt-1 text-xs text-zinc-500">
+            <h3 className="text-sm font-semibold text-sky-50">Open Workspace Folder</h3>
+            <p className="mt-1 text-xs text-slate-400">
               Enter a local folder path for the Poseidon backend to open.
             </p>
             <input
@@ -385,7 +385,7 @@ export function App() {
               value={folderPathDraft}
               onChange={(e) => setFolderPathDraft(e.target.value)}
               placeholder="C:\Users\...\my-project"
-              className="mt-3 w-full rounded-lg border border-white/[0.1] bg-[#09090B] px-3 py-2 font-mono text-xs text-zinc-100 focus:border-cyan-400/50 focus:outline-none"
+              className="mt-3 w-full rounded-lg border border-sky-400/20 bg-[#060D1A] px-3 py-2 font-mono text-xs text-sky-50 focus:border-sky-400/60 focus:outline-none"
             />
             {folderError && (
               <div className="mt-2 text-xs text-rose-400">{folderError}</div>
@@ -394,13 +394,13 @@ export function App() {
               <button
                 type="button"
                 onClick={() => setFolderModalOpen(false)}
-                className="rounded-lg border border-white/[0.08] px-3 py-1.5 text-zinc-400 hover:text-zinc-200"
+                className="rounded-lg border border-sky-400/15 px-3 py-1.5 text-slate-300 hover:bg-sky-400/10 hover:text-white"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="rounded-lg bg-zinc-100 px-3 py-1.5 font-semibold text-zinc-950 hover:bg-white"
+                className="rounded-lg bg-gradient-to-b from-sky-400 to-blue-600 px-3 py-1.5 font-semibold text-white shadow-sm hover:from-sky-300 hover:to-blue-500"
               >
                 Open Folder
               </button>

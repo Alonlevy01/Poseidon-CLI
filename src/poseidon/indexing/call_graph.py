@@ -227,7 +227,8 @@ def build_workspace_call_graph(workspace: WorkspaceGuard) -> CallGraphReport:
 
         # 2. Walk classes & functions preserving lexical scope for call attribution
         class _ScopeVisitor(ast.NodeVisitor):
-            def __init__(self) -> None:
+            def __init__(self, file_path: str) -> None:
+                self.file_path = file_path
                 self.scope_stack: list[str] = []
 
             def _current_caller(self) -> str:
@@ -243,7 +244,7 @@ def build_workspace_call_graph(workspace: WorkspaceGuard) -> CallGraphReport:
                 sym = ".".join(self.scope_stack)
                 functions.append(
                     FunctionNode(
-                        path=rel_path,
+                        path=self.file_path,
                         symbol=sym,
                         start_line=node.lineno,
                         end_line=getattr(node, "end_lineno", node.lineno) or node.lineno,
@@ -263,7 +264,7 @@ def build_workspace_call_graph(workspace: WorkspaceGuard) -> CallGraphReport:
                 if callee:
                     edges.append(
                         CallEdge(
-                            caller_path=rel_path,
+                            caller_path=self.file_path,
                             caller_symbol=self._current_caller(),
                             callee_name=callee,
                             line=node.lineno,
@@ -271,7 +272,7 @@ def build_workspace_call_graph(workspace: WorkspaceGuard) -> CallGraphReport:
                     )
                 self.generic_visit(node)
 
-        _ScopeVisitor().visit(tree)
+        _ScopeVisitor(rel_path).visit(tree)
 
     elapsed_ms = (time.perf_counter() - started) * 1000.0
     return CallGraphReport(

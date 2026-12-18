@@ -2,12 +2,13 @@
 
 @layer base {
   :root {
-    --bg-canvas: #09090b;
-    --bg-chrome: #0d0d10;
-    --bg-surface: #131317;
-    --bg-hover: #1a1a20;
-    --border-subtle: rgba(255, 255, 255, 0.07);
-    --border-strong: rgba(255, 255, 255, 0.13);
+    --bg-canvas: #060d1a;
+    --bg-chrome: #091326;
+    --bg-surface: #0e1c36;
+    --bg-hover: #14274a;
+    --border-subtle: rgba(56, 189, 248, 0.13);
+    --border-strong: rgba(56, 189, 248, 0.28);
+    --accent-blue: #38bdf8;
     --accent-cyan: #22d3ee;
     --accent-gold: #f59e0b;
     color-scheme: dark;
@@ -19,8 +20,8 @@
     height: 100%;
     width: 100%;
     overflow: hidden;
-    background-color: #09090b;
-    color: #e4e4e7;
+    background-color: #060d1a;
+    color: #e2ecf9;
     font-family: "Inter", "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, sans-serif;
     -webkit-font-smoothing: antialiased;
   }
@@ -33,7 +34,7 @@
 
   * {
     scrollbar-width: thin;
-    scrollbar-color: rgba(255, 255, 255, 0.14) transparent;
+    scrollbar-color: rgba(56, 189, 248, 0.24) transparent;
   }
 
   *::-webkit-scrollbar {
@@ -46,13 +47,20 @@
   }
 
   *::-webkit-scrollbar-thumb {
-    background: rgba(255, 255, 255, 0.13);
+    background: rgba(56, 189, 248, 0.22);
     border-radius: 9999px;
   }
 
   *::-webkit-scrollbar-thumb:hover {
-    background: rgba(255, 255, 255, 0.24);
+    background: rgba(56, 189, 248, 0.42);
   }
+}
+
+.poseidon-ocean-canvas {
+  background-color: #060d1a;
+  background-image:
+    radial-gradient(ellipse 85% 48% at 50% -12%, rgba(14, 165, 233, 0.16), transparent 65%),
+    radial-gradient(ellipse 65% 40% at 50% 108%, rgba(37, 99, 235, 0.12), transparent 65%);
 }
 
 @keyframes poseidonWave {

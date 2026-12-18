@@ -184,15 +184,15 @@ export function CommandPalette({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center bg-black/70 pt-20 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-start justify-center bg-[#020817]/75 pt-20 backdrop-blur-xs"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-xl overflow-hidden rounded-xl border border-white/[0.11] bg-[#111115] shadow-2xl"
+        className="w-full max-w-xl overflow-hidden rounded-xl border border-sky-400/25 bg-[#0B172E] shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center gap-2.5 border-b border-white/[0.07] px-4 py-3">
-          <Search className="h-4 w-4 text-zinc-500" />
+        <div className="flex items-center gap-2.5 border-b border-sky-400/[0.14] px-4 py-3">
+          <Search className="h-4 w-4 text-sky-400/80" />
           <input
             ref={inputRef}
             type="text"
@@ -215,16 +215,16 @@ export function CommandPalette({
               }
             }}
             placeholder="Type a command, file path, or session..."
-            className="flex-1 bg-transparent text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-none"
+            className="flex-1 bg-transparent text-sm text-sky-50 placeholder:text-slate-400 focus:outline-none"
           />
-          <kbd className="rounded border border-white/[0.08] bg-[#09090B] px-1.5 py-0.5 font-mono text-[10px] text-zinc-500">
+          <kbd className="rounded border border-sky-400/20 bg-[#060E1F] px-1.5 py-0.5 font-mono text-[10px] text-sky-300/80">
             ESC
           </kbd>
         </div>
 
         <div className="max-h-96 overflow-y-auto p-1.5">
           {items.length === 0 ? (
-            <div className="py-8 text-center text-xs text-zinc-500">
+            <div className="py-8 text-center text-xs text-slate-400">
               No matching commands or files.
             </div>
           ) : (
@@ -238,33 +238,33 @@ export function CommandPalette({
                 }}
                 className={`flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-left text-xs transition ${
                   idx === activeIndex
-                    ? "bg-white/[0.08] text-zinc-100"
-                    : "text-zinc-300 hover:bg-white/[0.04]"
+                    ? "bg-sky-500/[0.2] text-sky-50 ring-1 ring-inset ring-sky-400/25"
+                    : "text-slate-300 hover:bg-sky-400/[0.08]"
                 }`}
               >
                 <div className="flex min-w-0 items-center gap-2.5">
                   {item.icon === "command" ? (
-                    <Terminal className="h-3.5 w-3.5 shrink-0 text-cyan-400" />
+                    <Terminal className="h-3.5 w-3.5 shrink-0 text-sky-400" />
                   ) : item.icon === "file" ? (
-                    <FileText className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
+                    <FileText className="h-3.5 w-3.5 shrink-0 text-slate-400" />
                   ) : item.icon === "session" ? (
-                    <History className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
+                    <History className="h-3.5 w-3.5 shrink-0 text-slate-400" />
                   ) : item.id === "act-ws" ? (
-                    <FolderOpen className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
+                    <FolderOpen className="h-3.5 w-3.5 shrink-0 text-sky-400/80" />
                   ) : item.id === "act-rev" ? (
-                    <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-cyan-400" />
+                    <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-sky-400" />
                   ) : item.id === "act-settings" ? (
-                    <Settings className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
+                    <Settings className="h-3.5 w-3.5 shrink-0 text-slate-400" />
                   ) : (
-                    <Zap className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
+                    <Zap className="h-3.5 w-3.5 shrink-0 text-sky-400/80" />
                   )}
                   <span className="truncate font-medium">{item.label}</span>
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
-                  <span className="max-w-[190px] truncate text-[11px] text-zinc-500">
+                  <span className="max-w-[190px] truncate text-[11px] text-slate-400">
                     {item.hint}
                   </span>
-                  <span className="rounded bg-[#09090B] px-1.5 py-0.5 font-mono text-[10px] text-zinc-500">
+                  <span className="rounded border border-sky-400/[0.12] bg-[#060E1F] px-1.5 py-0.5 font-mono text-[10px] text-sky-300/75">
                     {item.group}
                   </span>
                 </div>

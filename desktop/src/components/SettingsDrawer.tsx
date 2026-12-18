@@ -172,15 +172,15 @@ export function SettingsDrawer({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex justify-end bg-black/65 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex justify-end bg-[#020817]/75 backdrop-blur-xs"
       onClick={onClose}
     >
       <div
-        className="flex h-full w-full max-w-lg flex-col border-l border-white/[0.08] bg-[#0D0D10] shadow-2xl"
+        className="flex h-full w-full max-w-lg flex-col border-l border-sky-400/[0.16] bg-[#091326] shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-white/[0.07] px-5 py-3.5">
+        <div className="flex items-center justify-between border-b border-sky-400/[0.14] px-5 py-3.5">
           <div>
             <h2 className="text-sm font-semibold text-zinc-100">Settings</h2>
             <p className="font-mono text-[10.5px] text-zinc-500">
@@ -197,7 +197,7 @@ export function SettingsDrawer({
         </div>
 
         {/* Tab Bar */}
-        <div className="grid grid-cols-4 gap-1 border-b border-white/[0.07] bg-[#09090B] px-3 py-2 text-[11px] font-medium">
+        <div className="grid grid-cols-4 gap-1 border-b border-sky-400/[0.14] bg-[#060E1F] px-3 py-2 text-[11px] font-medium">
           {[
             { id: "engine", label: "Engine", icon: Cpu },
             { id: "agent", label: "Agent", icon: SlidersHorizontal },
@@ -213,7 +213,7 @@ export function SettingsDrawer({
                 onClick={() => setTab(item.id as SettingsTab)}
                 className={`flex items-center justify-center gap-1.5 rounded-md py-1.5 transition ${
                   active
-                    ? "bg-[#18181E] text-zinc-100"
+                    ? "bg-[#13284D] text-zinc-100"
                     : "text-zinc-500 hover:text-zinc-300"
                 }`}
               >
@@ -234,7 +234,7 @@ export function SettingsDrawer({
           {/* TAB 1: ENGINE, MODELS & KEYS */}
           {tab === "engine" && (
             <>
-              <section className="space-y-3 rounded-xl border border-white/[0.07] bg-[#131317] p-4">
+              <section className="space-y-3 rounded-xl border border-sky-400/[0.14] bg-[#0D1C38] p-4">
                 <div className="flex items-center justify-between">
                   <span className="font-medium text-zinc-200">Active Model</span>
                   <button
@@ -250,7 +250,7 @@ export function SettingsDrawer({
                 <select
                   value={state.model}
                   onChange={(e) => void onUpdateSettings({ model: e.target.value })}
-                  className="w-full rounded-lg border border-white/[0.09] bg-[#09090B] px-2.5 py-1.5 font-mono text-xs text-zinc-100 focus:border-white/[0.2] focus:outline-none"
+                  className="w-full rounded-lg border border-sky-400/[0.18] bg-[#060E1F] px-2.5 py-1.5 font-mono text-xs text-zinc-100 focus:border-sky-400/[0.4] focus:outline-none"
                 >
                   {modelOptions.localOnline.length > 0 && (
                     <optgroup label="Local (Online)">
@@ -301,11 +301,11 @@ export function SettingsDrawer({
                     value={newModelId}
                     onChange={(e) => setNewModelId(e.target.value)}
                     placeholder="Add model (lmstudio:..., ollama:..., provider/slug)"
-                    className="flex-1 rounded-lg border border-white/[0.08] bg-[#09090B] px-2.5 py-1.5 font-mono text-[11.5px] text-zinc-200 placeholder:text-zinc-600 focus:border-white/[0.2] focus:outline-none"
+                    className="flex-1 rounded-lg border border-sky-400/[0.16] bg-[#060E1F] px-2.5 py-1.5 font-mono text-[11.5px] text-zinc-200 placeholder:text-zinc-600 focus:border-sky-400/[0.4] focus:outline-none"
                   />
                   <button
                     type="submit"
-                    className="rounded-lg border border-white/[0.1] bg-[#1B1B22] px-2.5 py-1.5 text-zinc-200 hover:bg-[#23232C]"
+                    className="rounded-lg border border-sky-400/[0.2] bg-[#13284D] px-2.5 py-1.5 text-zinc-200 hover:bg-[#183361]"
                   >
                     <Plus className="h-3.5 w-3.5" />
                   </button>
@@ -316,7 +316,7 @@ export function SettingsDrawer({
                     {state.custom_models.map((mid) => (
                       <span
                         key={mid}
-                        className="flex items-center gap-1 rounded-md border border-white/[0.07] bg-[#09090B] px-2 py-0.5 font-mono text-[10.5px] text-zinc-300"
+                        className="flex items-center gap-1 rounded-md border border-sky-400/[0.14] bg-[#060E1F] px-2 py-0.5 font-mono text-[10.5px] text-zinc-300"
                       >
                         <button
                           type="button"
@@ -339,7 +339,7 @@ export function SettingsDrawer({
               </section>
 
               {/* Local AI Endpoints */}
-              <section className="space-y-3 rounded-xl border border-white/[0.07] bg-[#131317] p-4">
+              <section className="space-y-3 rounded-xl border border-sky-400/[0.14] bg-[#0D1C38] p-4">
                 <div className="font-medium text-zinc-200">
                   Local AI Endpoints (MyQwenEngine / Ollama)
                 </div>
@@ -353,7 +353,7 @@ export function SettingsDrawer({
                       type="text"
                       value={lmUrl}
                       onChange={(e) => setLmUrl(e.target.value)}
-                      className="w-full rounded-lg border border-white/[0.08] bg-[#09090B] px-2.5 py-1.5 font-mono text-[11.5px] text-zinc-200"
+                      className="w-full rounded-lg border border-sky-400/[0.16] bg-[#060E1F] px-2.5 py-1.5 font-mono text-[11.5px] text-zinc-200"
                     />
                   </label>
                   <label className="block space-y-1">
@@ -362,7 +362,7 @@ export function SettingsDrawer({
                       type="text"
                       value={ollamaUrl}
                       onChange={(e) => setOllamaUrl(e.target.value)}
-                      className="w-full rounded-lg border border-white/[0.08] bg-[#09090B] px-2.5 py-1.5 font-mono text-[11.5px] text-zinc-200"
+                      className="w-full rounded-lg border border-sky-400/[0.16] bg-[#060E1F] px-2.5 py-1.5 font-mono text-[11.5px] text-zinc-200"
                     />
                   </label>
                   <label className="block space-y-1">
@@ -374,7 +374,7 @@ export function SettingsDrawer({
                       value={localUrl}
                       onChange={(e) => setLocalUrl(e.target.value)}
                       placeholder="http://127.0.0.1:8080/v1"
-                      className="w-full rounded-lg border border-white/[0.08] bg-[#09090B] px-2.5 py-1.5 font-mono text-[11.5px] text-zinc-200 placeholder:text-zinc-600"
+                      className="w-full rounded-lg border border-sky-400/[0.16] bg-[#060E1F] px-2.5 py-1.5 font-mono text-[11.5px] text-zinc-200 placeholder:text-zinc-600"
                     />
                   </label>
                 </div>
@@ -389,7 +389,7 @@ export function SettingsDrawer({
                     });
                     showNotice("Local AI URLs saved & probed.");
                   }}
-                  className="rounded-lg border border-white/[0.1] bg-[#1B1B22] px-3 py-1.5 text-[11.5px] font-medium text-zinc-200 transition hover:bg-[#25252F]"
+                  className="rounded-lg border border-sky-400/[0.2] bg-[#13284D] px-3 py-1.5 text-[11.5px] font-medium text-zinc-200 transition hover:bg-[#1B386B]"
                 >
                   Save &amp; Probe Endpoints
                 </button>
@@ -399,7 +399,7 @@ export function SettingsDrawer({
                     {Object.entries(providers.local).map(([name, info]) => (
                       <div
                         key={name}
-                        className="rounded-lg border border-white/[0.06] bg-[#09090B] px-3 py-2"
+                        className="rounded-lg border border-sky-400/[0.12] bg-[#060E1F] px-3 py-2"
                       >
                         <div className="flex items-center justify-between">
                           <div>
@@ -432,7 +432,7 @@ export function SettingsDrawer({
                                   await onAddCustomModel(mid, true);
                                   showNotice(`Activated ${mid}`);
                                 }}
-                                className="rounded border border-white/[0.08] bg-[#131317] px-2 py-0.5 font-mono text-[10.5px] text-cyan-300 hover:border-cyan-400/40"
+                                className="rounded border border-sky-400/[0.16] bg-[#0D1C38] px-2 py-0.5 font-mono text-[10.5px] text-cyan-300 hover:border-cyan-400/40"
                               >
                                 Use {mid}
                               </button>
@@ -447,7 +447,7 @@ export function SettingsDrawer({
 
               {/* Cloud API Keys */}
               {providers?.keys && (
-                <section className="space-y-2.5 rounded-xl border border-white/[0.07] bg-[#131317] p-4">
+                <section className="space-y-2.5 rounded-xl border border-sky-400/[0.14] bg-[#0D1C38] p-4">
                   <div className="flex items-center gap-2 font-medium text-zinc-200">
                     <KeyRound className="h-3.5 w-3.5 text-amber-400" />
                     <span>Cloud API Keys (OS Keyring)</span>
@@ -456,7 +456,7 @@ export function SettingsDrawer({
                     {Object.entries(providers.keys).map(([prov, info]) => (
                       <div
                         key={prov}
-                        className="rounded-lg border border-white/[0.06] bg-[#09090B] p-2.5"
+                        className="rounded-lg border border-sky-400/[0.12] bg-[#060E1F] p-2.5"
                       >
                         <div className="flex items-center justify-between">
                           <span className="font-medium text-zinc-200">{info.label}</span>
@@ -476,7 +476,7 @@ export function SettingsDrawer({
                               setKeyDrafts((prev) => ({ ...prev, [prov]: e.target.value }))
                             }
                             placeholder={`Enter ${info.env_var}...`}
-                            className="flex-1 rounded border border-white/[0.08] bg-[#131317] px-2 py-1 font-mono text-[11px] text-zinc-200 placeholder:text-zinc-600 focus:outline-none"
+                            className="flex-1 rounded border border-sky-400/[0.16] bg-[#0D1C38] px-2 py-1 font-mono text-[11px] text-zinc-200 placeholder:text-zinc-600 focus:outline-none"
                           />
                           <button
                             type="button"
@@ -491,7 +491,7 @@ export function SettingsDrawer({
                                 showNotice(res.error);
                               }
                             }}
-                            className="rounded border border-white/[0.1] bg-[#1B1B22] px-2.5 py-1 text-[11px] text-zinc-200 hover:bg-[#25252F]"
+                            className="rounded border border-sky-400/[0.2] bg-[#13284D] px-2.5 py-1 text-[11px] text-zinc-200 hover:bg-[#1B386B]"
                           >
                             Save
                           </button>
@@ -519,7 +519,7 @@ export function SettingsDrawer({
           {/* TAB 2: AGENT & SANDBOX */}
           {tab === "agent" && (
             <>
-              <section className="space-y-3 rounded-xl border border-white/[0.07] bg-[#131317] p-4">
+              <section className="space-y-3 rounded-xl border border-sky-400/[0.14] bg-[#0D1C38] p-4">
                 <div className="font-medium text-zinc-200">Execution Controls</div>
 
                 <div className="grid grid-cols-2 gap-2.5">
@@ -528,7 +528,7 @@ export function SettingsDrawer({
                     <select
                       value={state.mode}
                       onChange={(e) => void onUpdateSettings({ mode: e.target.value })}
-                      className="w-full rounded-lg border border-white/[0.09] bg-[#09090B] px-2 py-1.5 text-xs text-zinc-100"
+                      className="w-full rounded-lg border border-sky-400/[0.18] bg-[#060E1F] px-2 py-1.5 text-xs text-zinc-100"
                     >
                       <option value="agent">agent (workspace)</option>
                       <option value="chat">chat (no folder)</option>
@@ -544,7 +544,7 @@ export function SettingsDrawer({
                       onChange={(e) =>
                         void onUpdateSettings({ reasoning_effort: e.target.value })
                       }
-                      className="w-full rounded-lg border border-white/[0.09] bg-[#09090B] px-2 py-1.5 font-mono text-xs text-zinc-100"
+                      className="w-full rounded-lg border border-sky-400/[0.18] bg-[#060E1F] px-2 py-1.5 font-mono text-xs text-zinc-100"
                     >
                       <option value="off">off (direct)</option>
                       <option value="low">low</option>
@@ -566,7 +566,7 @@ export function SettingsDrawer({
                       onChange={(e) =>
                         void onUpdateSettings({ max_calls: Number(e.target.value) || 50 })
                       }
-                      className="w-full rounded-lg border border-white/[0.09] bg-[#09090B] px-2 py-1.5 font-mono text-xs text-zinc-100"
+                      className="w-full rounded-lg border border-sky-400/[0.18] bg-[#060E1F] px-2 py-1.5 font-mono text-xs text-zinc-100"
                     />
                   </label>
 
@@ -582,7 +582,7 @@ export function SettingsDrawer({
                           goal_max_iterations: Number(e.target.value) || 5,
                         })
                       }
-                      className="w-full rounded-lg border border-white/[0.09] bg-[#09090B] px-2 py-1.5 font-mono text-xs text-zinc-100"
+                      className="w-full rounded-lg border border-sky-400/[0.18] bg-[#060E1F] px-2 py-1.5 font-mono text-xs text-zinc-100"
                     />
                   </label>
                 </div>
@@ -615,7 +615,7 @@ export function SettingsDrawer({
                 ].map((item) => (
                   <label
                     key={item.key}
-                    className="flex cursor-pointer items-center justify-between rounded-lg border border-white/[0.06] bg-[#09090B] px-3 py-2"
+                    className="flex cursor-pointer items-center justify-between rounded-lg border border-sky-400/[0.12] bg-[#060E1F] px-3 py-2"
                   >
                     <div>
                       <div className="font-medium text-zinc-200">{item.label}</div>
@@ -633,7 +633,7 @@ export function SettingsDrawer({
                 ))}
               </section>
 
-              <section className="space-y-3 rounded-xl border border-white/[0.07] bg-[#131317] p-4">
+              <section className="space-y-3 rounded-xl border border-sky-400/[0.14] bg-[#0D1C38] p-4">
                 <div className="font-medium text-zinc-200">
                   Docker Test Sandbox (Optional)
                 </div>
@@ -652,7 +652,7 @@ export function SettingsDrawer({
                         sandboxImageDraft.trim() &&
                         void onUpdateSettings({ sandbox_image: sandboxImageDraft.trim() })
                       }
-                      className="w-full rounded-lg border border-white/[0.09] bg-[#09090B] px-2.5 py-1.5 font-mono text-xs text-zinc-100"
+                      className="w-full rounded-lg border border-sky-400/[0.18] bg-[#060E1F] px-2.5 py-1.5 font-mono text-xs text-zinc-100"
                     />
                   </label>
                   <label className="space-y-1">
@@ -667,7 +667,7 @@ export function SettingsDrawer({
                           test_timeout: Number(e.target.value) || 15,
                         })
                       }
-                      className="w-full rounded-lg border border-white/[0.09] bg-[#09090B] px-2.5 py-1.5 font-mono text-xs text-zinc-100"
+                      className="w-full rounded-lg border border-sky-400/[0.18] bg-[#060E1F] px-2.5 py-1.5 font-mono text-xs text-zinc-100"
                     />
                   </label>
                 </div>
@@ -678,20 +678,20 @@ export function SettingsDrawer({
           {/* TAB 3: WORKSPACE & APPEARANCE */}
           {tab === "workspace" && (
             <>
-              <section className="space-y-3 rounded-xl border border-white/[0.07] bg-[#131317] p-4">
+              <section className="space-y-3 rounded-xl border border-sky-400/[0.14] bg-[#0D1C38] p-4">
                 <div className="flex items-center justify-between">
                   <span className="font-medium text-zinc-200">Active Workspace</span>
                   <button
                     type="button"
                     onClick={() => onSwitchWorkspace()}
-                    className="flex items-center gap-1.5 rounded-lg border border-white/[0.1] bg-[#1B1B22] px-2.5 py-1 text-[11.5px] font-medium text-zinc-100 hover:bg-[#25252F]"
+                    className="flex items-center gap-1.5 rounded-lg border border-sky-400/[0.2] bg-[#13284D] px-2.5 py-1 text-[11.5px] font-medium text-zinc-100 hover:bg-[#1B386B]"
                   >
                     <FolderOpen className="h-3.5 w-3.5 text-cyan-400" />
                     <span>Choose Folder...</span>
                   </button>
                 </div>
 
-                <div className="rounded-lg border border-white/[0.06] bg-[#09090B] px-3 py-2 font-mono text-[11px] text-zinc-300 break-all">
+                <div className="rounded-lg border border-sky-400/[0.12] bg-[#060E1F] px-3 py-2 font-mono text-[11px] text-zinc-300 break-all">
                   {state.workspace}
                 </div>
 
@@ -715,7 +715,7 @@ export function SettingsDrawer({
                         className={`flex w-full items-center justify-between rounded-lg border px-3 py-1.5 text-left font-mono text-[11px] transition ${
                           ws.toLowerCase() === state.workspace.toLowerCase()
                             ? "border-cyan-500/30 bg-cyan-500/10 text-cyan-200"
-                            : "border-white/[0.06] bg-[#09090B] text-zinc-400 hover:border-white/[0.14] hover:text-zinc-200"
+                            : "border-sky-400/[0.12] bg-[#060E1F] text-zinc-400 hover:border-sky-400/[0.26] hover:text-zinc-200"
                         }`}
                       >
                         <span className="truncate">{ws}</span>
@@ -725,7 +725,7 @@ export function SettingsDrawer({
                 )}
               </section>
 
-              <section className="space-y-3 rounded-xl border border-white/[0.07] bg-[#131317] p-4">
+              <section className="space-y-3 rounded-xl border border-sky-400/[0.14] bg-[#0D1C38] p-4">
                 <div className="font-medium text-zinc-200">Desktop Appearance</div>
 
                 <div className="space-y-1.5">
@@ -739,7 +739,7 @@ export function SettingsDrawer({
                         className={`rounded-lg border py-1.5 capitalize transition ${
                           uiPrefs.fontSize === sz
                             ? "border-cyan-500/40 bg-cyan-500/12 text-cyan-200"
-                            : "border-white/[0.07] bg-[#09090B] text-zinc-400 hover:text-zinc-200"
+                            : "border-sky-400/[0.14] bg-[#060E1F] text-zinc-400 hover:text-zinc-200"
                         }`}
                       >
                         {sz}
@@ -748,7 +748,7 @@ export function SettingsDrawer({
                   </div>
                 </div>
 
-                <label className="flex cursor-pointer items-center justify-between rounded-lg border border-white/[0.06] bg-[#09090B] px-3 py-2">
+                <label className="flex cursor-pointer items-center justify-between rounded-lg border border-sky-400/[0.12] bg-[#060E1F] px-3 py-2">
                   <div>
                     <div className="font-medium text-zinc-200">
                       Side-by-Side Diff by Default
@@ -767,7 +767,7 @@ export function SettingsDrawer({
                   />
                 </label>
 
-                <label className="flex cursor-pointer items-center justify-between rounded-lg border border-white/[0.06] bg-[#09090B] px-3 py-2">
+                <label className="flex cursor-pointer items-center justify-between rounded-lg border border-sky-400/[0.12] bg-[#060E1F] px-3 py-2">
                   <div>
                     <div className="font-medium text-zinc-200">
                       Auto-Open Diff Inspector on Edits
@@ -793,7 +793,7 @@ export function SettingsDrawer({
           {tab === "diagnostics" && (
             <>
               {/* Environment Doctor */}
-              <section className="space-y-2.5 rounded-xl border border-white/[0.07] bg-[#131317] p-4">
+              <section className="space-y-2.5 rounded-xl border border-sky-400/[0.14] bg-[#0D1C38] p-4">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2 font-medium text-zinc-200">
                     <Activity className="h-3.5 w-3.5 text-cyan-400" />
@@ -818,7 +818,7 @@ export function SettingsDrawer({
                     return (
                       <div
                         key={chk.name}
-                        className="flex items-start gap-2.5 rounded-lg border border-white/[0.06] bg-[#09090B] px-3 py-2"
+                        className="flex items-start gap-2.5 rounded-lg border border-sky-400/[0.12] bg-[#060E1F] px-3 py-2"
                       >
                         {chk.ok ? (
                           <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-400" />
@@ -859,13 +859,13 @@ export function SettingsDrawer({
               </section>
 
               {/* MCP Servers */}
-              <section className="space-y-2.5 rounded-xl border border-white/[0.07] bg-[#131317] p-4">
+              <section className="space-y-2.5 rounded-xl border border-sky-400/[0.14] bg-[#0D1C38] p-4">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2 font-medium text-zinc-200">
                     <Server className="h-3.5 w-3.5 text-amber-400" />
                     <span>MCP Servers ({mcpServers.length})</span>
                   </div>
-                  <div className="flex rounded-md border border-white/[0.07] bg-[#09090B] p-0.5 text-[10px]">
+                  <div className="flex rounded-md border border-sky-400/[0.14] bg-[#060E1F] p-0.5 text-[10px]">
                     {(["stdio", "http", "sse"] as const).map((tr) => (
                       <button
                         key={tr}
@@ -873,7 +873,7 @@ export function SettingsDrawer({
                         onClick={() => setMcpTransport(tr)}
                         className={`rounded px-2 py-0.5 uppercase transition ${
                           mcpTransport === tr
-                            ? "bg-[#1B1B22] text-zinc-100"
+                            ? "bg-[#13284D] text-zinc-100"
                             : "text-zinc-500 hover:text-zinc-300"
                         }`}
                       >
@@ -891,7 +891,7 @@ export function SettingsDrawer({
                 {mcpServers.map((srv) => (
                   <div
                     key={srv.name}
-                    className="flex items-center justify-between rounded-lg border border-white/[0.06] bg-[#09090B] px-3 py-2"
+                    className="flex items-center justify-between rounded-lg border border-sky-400/[0.12] bg-[#060E1F] px-3 py-2"
                   >
                     <div className="min-w-0">
                       <div className="flex items-center gap-1.5 font-mono text-zinc-200">
@@ -964,14 +964,14 @@ export function SettingsDrawer({
                         value={mcpName}
                         onChange={(e) => setMcpName(e.target.value)}
                         placeholder="name"
-                        className="rounded border border-white/[0.08] bg-[#09090B] px-2 py-1 font-mono text-[11px] text-zinc-200"
+                        className="rounded border border-sky-400/[0.16] bg-[#060E1F] px-2 py-1 font-mono text-[11px] text-zinc-200"
                       />
                       <input
                         type="text"
                         value={mcpCommand}
                         onChange={(e) => setMcpCommand(e.target.value)}
                         placeholder="command"
-                        className="rounded border border-white/[0.08] bg-[#09090B] px-2 py-1 font-mono text-[11px] text-zinc-200"
+                        className="rounded border border-sky-400/[0.16] bg-[#060E1F] px-2 py-1 font-mono text-[11px] text-zinc-200"
                       />
                       <div className="flex gap-1">
                         <input
@@ -979,12 +979,12 @@ export function SettingsDrawer({
                           value={mcpArgs}
                           onChange={(e) => setMcpArgs(e.target.value)}
                           placeholder="args"
-                          className="min-w-0 flex-1 rounded border border-white/[0.08] bg-[#09090B] px-2 py-1 font-mono text-[11px] text-zinc-200"
+                          className="min-w-0 flex-1 rounded border border-sky-400/[0.16] bg-[#060E1F] px-2 py-1 font-mono text-[11px] text-zinc-200"
                         />
                         <button
                           type="submit"
                           aria-label="Add MCP server"
-                          className="rounded border border-white/[0.1] bg-[#1B1B22] px-2 py-1 text-zinc-200 hover:bg-[#25252F]"
+                          className="rounded border border-sky-400/[0.2] bg-[#13284D] px-2 py-1 text-zinc-200 hover:bg-[#1B386B]"
                         >
                           <Plus className="h-3.5 w-3.5" />
                         </button>
@@ -998,14 +998,14 @@ export function SettingsDrawer({
                           value={mcpName}
                           onChange={(e) => setMcpName(e.target.value)}
                           placeholder="name"
-                          className="rounded border border-white/[0.08] bg-[#09090B] px-2 py-1 font-mono text-[11px] text-zinc-200"
+                          className="rounded border border-sky-400/[0.16] bg-[#060E1F] px-2 py-1 font-mono text-[11px] text-zinc-200"
                         />
                         <input
                           type="text"
                           value={mcpUrl}
                           onChange={(e) => setMcpUrl(e.target.value)}
                           placeholder="http://127.0.0.1:9876/mcp"
-                          className="rounded border border-white/[0.08] bg-[#09090B] px-2 py-1 font-mono text-[11px] text-zinc-200"
+                          className="rounded border border-sky-400/[0.16] bg-[#060E1F] px-2 py-1 font-mono text-[11px] text-zinc-200"
                         />
                       </div>
                       <div className="flex gap-1.5">
@@ -1014,11 +1014,11 @@ export function SettingsDrawer({
                           value={mcpAuthHeader}
                           onChange={(e) => setMcpAuthHeader(e.target.value)}
                           placeholder="Optional Authorization header (e.g. Bearer ...)"
-                          className="min-w-0 flex-1 rounded border border-white/[0.08] bg-[#09090B] px-2 py-1 font-mono text-[11px] text-zinc-200"
+                          className="min-w-0 flex-1 rounded border border-sky-400/[0.16] bg-[#060E1F] px-2 py-1 font-mono text-[11px] text-zinc-200"
                         />
                         <button
                           type="submit"
-                          className="rounded border border-white/[0.1] bg-[#1B1B22] px-2.5 py-1 text-[11px] text-zinc-200 hover:bg-[#25252F]"
+                          className="rounded border border-sky-400/[0.2] bg-[#13284D] px-2.5 py-1 text-[11px] text-zinc-200 hover:bg-[#1B386B]"
                         >
                           Add
                         </button>
@@ -1029,7 +1029,7 @@ export function SettingsDrawer({
               </section>
 
               {/* Custom Slash Commands */}
-              <section className="space-y-2.5 rounded-xl border border-white/[0.07] bg-[#131317] p-4">
+              <section className="space-y-2.5 rounded-xl border border-sky-400/[0.14] bg-[#0D1C38] p-4">
                 <div className="flex items-center gap-2 font-medium text-zinc-200">
                   <Terminal className="h-3.5 w-3.5 text-cyan-400" />
                   <span>Custom /commands ({state.custom_commands.length})</span>
@@ -1038,7 +1038,7 @@ export function SettingsDrawer({
                 {state.custom_commands.map((c) => (
                   <div
                     key={`${c.scope}-${c.name}`}
-                    className="flex items-center justify-between rounded-lg border border-white/[0.06] bg-[#09090B] px-3 py-2"
+                    className="flex items-center justify-between rounded-lg border border-sky-400/[0.12] bg-[#060E1F] px-3 py-2"
                   >
                     <div className="min-w-0">
                       <div className="font-mono text-cyan-300">
@@ -1086,12 +1086,12 @@ export function SettingsDrawer({
                       value={cmdName}
                       onChange={(e) => setCmdName(e.target.value)}
                       placeholder="name (e.g. review-pr)"
-                      className="rounded border border-white/[0.08] bg-[#09090B] px-2 py-1 font-mono text-[11px] text-zinc-200"
+                      className="rounded border border-sky-400/[0.16] bg-[#060E1F] px-2 py-1 font-mono text-[11px] text-zinc-200"
                     />
                     <select
                       value={cmdScope}
                       onChange={(e) => setCmdScope(e.target.value)}
-                      className="rounded border border-white/[0.08] bg-[#09090B] px-2 py-1 text-[11px] text-zinc-200"
+                      className="rounded border border-sky-400/[0.16] bg-[#060E1F] px-2 py-1 text-[11px] text-zinc-200"
                     >
                       <option value="global">global</option>
                       <option value="workspace">workspace</option>
@@ -1102,7 +1102,7 @@ export function SettingsDrawer({
                     value={cmdDesc}
                     onChange={(e) => setCmdDesc(e.target.value)}
                     placeholder="Short description (optional)"
-                    className="w-full rounded border border-white/[0.08] bg-[#09090B] px-2 py-1 text-[11px] text-zinc-200"
+                    className="w-full rounded border border-sky-400/[0.16] bg-[#060E1F] px-2 py-1 text-[11px] text-zinc-200"
                   />
                   <div className="flex gap-1.5">
                     <input
@@ -1110,11 +1110,11 @@ export function SettingsDrawer({
                       value={cmdTemplate}
                       onChange={(e) => setCmdTemplate(e.target.value)}
                       placeholder="Prompt template (use {{args}})"
-                      className="flex-1 rounded border border-white/[0.08] bg-[#09090B] px-2 py-1 font-mono text-[11px] text-zinc-200"
+                      className="flex-1 rounded border border-sky-400/[0.16] bg-[#060E1F] px-2 py-1 font-mono text-[11px] text-zinc-200"
                     />
                     <button
                       type="submit"
-                      className="rounded border border-white/[0.1] bg-[#1B1B22] px-2.5 py-1 text-[11px] text-zinc-200 hover:bg-[#25252F]"
+                      className="rounded border border-sky-400/[0.2] bg-[#13284D] px-2.5 py-1 text-[11px] text-zinc-200 hover:bg-[#1B386B]"
                     >
                       Save
                     </button>

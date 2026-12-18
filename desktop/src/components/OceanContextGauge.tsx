@@ -96,12 +96,12 @@ export function OceanContextGauge({
         title={`Context window: ${formatTokens(tokensEst)} / ${formatTokens(safeLimit)} tokens (${clampedPct}%)`}
         className={`flex h-8 items-center gap-2 rounded-lg border px-2.5 text-xs transition ${
           open
-            ? "border-cyan-400/45 bg-[#12161E]"
-            : "border-white/[0.08] bg-[#09090B] hover:border-cyan-400/35"
+            ? "border-sky-400/50 bg-[#0F2242]"
+            : "border-sky-400/[0.18] bg-[#060E1F] hover:border-sky-400/45"
         }`}
       >
-        {/* Obsidian Ocean Orb */}
-        <span className="relative h-5 w-5 overflow-hidden rounded-full border border-white/[0.16] bg-[#06090F] shadow-inner">
+        {/* Ocean Orb */}
+        <span className="relative h-5 w-5 overflow-hidden rounded-full border border-sky-400/35 bg-[#040B18] shadow-inner">
           <span
             className="absolute inset-x-0 bottom-0 transition-all duration-700 ease-out"
             style={{ height: `${visualHeight}%` }}
@@ -142,14 +142,14 @@ export function OceanContextGauge({
 
       {/* Context Window Usage Popover */}
       {open && (
-        <div className="absolute bottom-full right-0 z-40 mb-2 w-72 rounded-xl border border-white/[0.11] bg-[#111115] p-3.5 text-xs shadow-2xl">
+        <div className="absolute bottom-full right-0 z-40 mb-2 w-72 rounded-xl border border-sky-400/25 bg-[#0B172E] p-3.5 text-xs shadow-2xl">
           <div className="flex items-center justify-between">
-            <span className="font-semibold text-zinc-100">Context Window</span>
+            <span className="font-semibold text-sky-50">Context Window</span>
             <button
               type="button"
               onClick={() => setOpen(false)}
               aria-label="Close context popover"
-              className="rounded p-0.5 text-zinc-500 hover:bg-white/[0.06] hover:text-zinc-200"
+              className="rounded p-0.5 text-slate-400 hover:bg-sky-400/10 hover:text-sky-100"
             >
               <X className="h-3.5 w-3.5" />
             </button>
@@ -160,10 +160,10 @@ export function OceanContextGauge({
             <span className={textTone}>
               {formatTokens(tokensEst)} / {formatTokens(safeLimit)} tok
             </span>
-            <span className="text-zinc-500">{clampedPct}% full</span>
+            <span className="text-slate-400">{clampedPct}% full</span>
           </div>
 
-          <div className="mt-1.5 flex h-2.5 w-full overflow-hidden rounded-full border border-white/[0.07] bg-[#09090B]">
+          <div className="mt-1.5 flex h-2.5 w-full overflow-hidden rounded-full border border-sky-400/[0.14] bg-[#060E1F]">
             {sysWidth > 0 && (
               <div
                 style={{ width: `${sysWidth}%` }}

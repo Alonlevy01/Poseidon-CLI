@@ -5,8 +5,10 @@ build-backend = "hatchling.build"
 [project]
 name = "poseidon-cli"
 version = "0.1.0"
-description = "Poseidon-CLI — A modular Python coding agent harness with unified diffs, native tool calling, local semantic search, and isolated Docker test execution."
+description = "Poseidon — Native Windows Desktop (Tauri v2), Unified React Web Workbench, and Python CLI coding agent with local AI, thinking control, hybrid BM25+RRF search, AST call graph, MCP (stdio/HTTP/SSE), and isolated Docker test sandboxing."
 readme = "README.md"
+license = { text = "MIT" }
+authors = [{ name = "Alon Levy" }]
 requires-python = ">=3.12"
 dependencies = [
     "docker>=7.1.0",

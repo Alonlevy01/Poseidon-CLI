@@ -61,15 +61,15 @@ function CodeBlock({ lang, code }: { lang: string; code: string }) {
   };
 
   return (
-    <div className="my-2.5 overflow-hidden rounded-lg border border-white/[0.08] bg-[#0D0D10]">
-      <div className="flex items-center justify-between border-b border-white/[0.06] bg-[#131317] px-3 py-1.5">
-        <span className="font-mono text-[10.5px] text-zinc-400">
+    <div className="my-2.5 overflow-hidden rounded-lg border border-sky-400/[0.16] bg-[#060E1F]">
+      <div className="flex items-center justify-between border-b border-sky-400/[0.12] bg-[#0D1C38] px-3 py-1.5">
+        <span className="font-mono text-[10.5px] text-sky-300/80">
           {lang || "code"}
         </span>
         <button
           type="button"
           onClick={handleCopy}
-          className="flex items-center gap-1 rounded px-1.5 py-0.5 text-[10.5px] text-zinc-400 transition hover:bg-white/[0.06] hover:text-zinc-200"
+          className="flex items-center gap-1 rounded px-1.5 py-0.5 text-[10.5px] text-slate-300 transition hover:bg-sky-400/[0.12] hover:text-white"
         >
           {copied ? (
             <>
@@ -109,7 +109,7 @@ function renderFormattedText(content: string) {
             return (
               <code
                 key={pIdx}
-                className="rounded border border-white/[0.06] bg-[#16161B] px-1.5 py-0.5 font-mono text-[11.5px] text-cyan-200"
+                className="rounded border border-sky-400/[0.18] bg-[#0E1E3B] px-1.5 py-0.5 font-mono text-[11.5px] text-sky-200"
               >
                 {part.slice(1, -1)}
               </code>
@@ -176,11 +176,11 @@ function ToolTraceRow({
   }, [open, isCallGraph, graph, loadingGraph, ev.summary, onFetchCallGraph]);
 
   return (
-    <div className="overflow-hidden rounded-lg border border-white/[0.06] bg-[#0F0F13]">
+    <div className="overflow-hidden rounded-lg border border-sky-400/[0.14] bg-[#0B172E]">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="flex w-full items-center justify-between gap-3 px-2.5 py-1.5 text-left text-xs transition hover:bg-white/[0.03]"
+        className="flex w-full items-center justify-between gap-3 px-2.5 py-1.5 text-left text-xs transition hover:bg-sky-400/[0.06]"
       >
         <div className="flex min-w-0 items-center gap-2">
           {open ? (
@@ -209,7 +209,7 @@ function ToolTraceRow({
       </button>
 
       {open && (
-        <div className="border-t border-white/[0.05] bg-[#09090B] px-3 py-2 text-xs text-zinc-400">
+        <div className="border-t border-sky-400/[0.1] bg-[#060E1F] px-3 py-2 text-xs text-slate-300">
           <div className="mb-1 flex items-center justify-between font-mono text-[10.5px] text-zinc-500">
             <span>step #{ev.call_index}</span>
             <span>{ev.ok ? "ok" : "error"}</span>
@@ -243,27 +243,27 @@ function ThinkingBlock({
 }) {
   const [open, setOpen] = useState(false);
   return (
-    <div className="overflow-hidden rounded-lg border border-white/[0.06] bg-[#0E0E12]">
+    <div className="overflow-hidden rounded-lg border border-sky-400/[0.16] bg-[#0B172E]">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="flex w-full items-center justify-between px-2.5 py-1.5 text-left text-[11.5px] text-zinc-400 transition hover:bg-white/[0.03] hover:text-zinc-200"
+        className="flex w-full items-center justify-between px-2.5 py-1.5 text-left text-[11.5px] text-slate-300 transition hover:bg-sky-400/[0.06] hover:text-sky-100"
       >
         <span className="flex items-center gap-1.5">
           {open ? (
-            <ChevronDown className="h-3 w-3 text-zinc-500" />
+            <ChevronDown className="h-3 w-3 text-sky-400/70" />
           ) : (
-            <ChevronRight className="h-3 w-3 text-zinc-500" />
+            <ChevronRight className="h-3 w-3 text-sky-400/70" />
           )}
-          <Brain className="h-3 w-3 text-cyan-400/90" />
+          <Brain className="h-3 w-3 text-sky-400" />
           <span>{streaming ? "Thinking..." : "Thought process"}</span>
         </span>
-        <span className="font-mono text-[10px] text-zinc-600">
+        <span className="font-mono text-[10px] text-slate-400">
           {thinking.length} chars
         </span>
       </button>
       {open && (
-        <div className="max-h-56 overflow-y-auto border-t border-white/[0.05] bg-[#09090B] px-3 py-2 font-mono text-[11px] leading-relaxed whitespace-pre-wrap text-zinc-400">
+        <div className="max-h-56 overflow-y-auto border-t border-sky-400/[0.1] bg-[#060E1F] px-3 py-2 font-mono text-[11px] leading-relaxed whitespace-pre-wrap text-slate-300">
           {thinking}
         </div>
       )}
@@ -411,16 +411,16 @@ export function ChatPane({
   };
 
   return (
-    <section className="flex min-w-0 flex-1 flex-col bg-[#09090B]">
+    <section className="poseidon-ocean-canvas flex min-w-0 flex-1 flex-col">
       {/* Subtle Active Status Strip (only visible when running or memory loaded) */}
       {(isRunning || (state?.memory_sources?.length ?? 0) > 0) && (
-        <div className="flex h-8 shrink-0 items-center justify-between border-b border-white/[0.05] px-6 text-[11px] text-zinc-500">
+        <div className="flex h-8 shrink-0 items-center justify-between border-b border-sky-400/[0.12] bg-[#081326]/60 px-6 text-[11px] text-sky-300/70">
           <div className="flex items-center gap-2 truncate font-mono">
-            <span>{state?.mode || "agent"}</span>
+            <span className="text-sky-300">{state?.mode || "agent"}</span>
             {state?.memory_sources?.length ? (
               <>
-                <span className="text-zinc-700">·</span>
-                <span className="text-zinc-400">{state.memory_sources.join(", ")}</span>
+                <span className="text-sky-700">·</span>
+                <span className="text-slate-300">{state.memory_sources.join(", ")}</span>
               </>
             ) : null}
           </div>
@@ -456,13 +456,13 @@ export function ChatPane({
                 <img
                   src={poseidonLogo}
                   alt="Poseidon"
-                  className="h-9 w-9 shrink-0 rounded-lg border border-white/[0.08]"
+                  className="h-9 w-9 shrink-0 rounded-lg border border-sky-400/30 shadow-[0_0_16px_rgba(56,189,248,0.2)]"
                 />
                 <div className="min-w-0">
-                  <h1 className="text-base font-semibold tracking-tight text-zinc-100">
+                  <h1 className="bg-gradient-to-r from-sky-100 via-cyan-200 to-blue-300 bg-clip-text text-base font-semibold tracking-tight text-transparent">
                     Poseidon
                   </h1>
-                  <p className="truncate font-mono text-[11.5px] text-zinc-500">
+                  <p className="truncate font-mono text-[11.5px] text-slate-400">
                     {state?.mode === "chat"
                       ? "Pure Chat Mode · No folder attached"
                       : state?.workspace || "Local Workspace"}
@@ -472,9 +472,9 @@ export function ChatPane({
               <button
                 type="button"
                 onClick={onSwitchWorkspace}
-                className="flex shrink-0 items-center gap-1.5 rounded-lg border border-white/[0.08] bg-[#131317] px-3 py-1.5 text-xs font-medium text-zinc-300 transition hover:border-white/[0.16] hover:text-zinc-100"
+                className="flex shrink-0 items-center gap-1.5 rounded-lg border border-sky-400/25 bg-sky-500/[0.12] px-3 py-1.5 text-xs font-medium text-sky-100 transition hover:border-sky-400/45 hover:bg-sky-500/[0.22]"
               >
-                <FolderOpen className="h-3.5 w-3.5 text-cyan-400" />
+                <FolderOpen className="h-3.5 w-3.5 text-sky-300" />
                 <span>Choose folder</span>
               </button>
             </div>
@@ -506,12 +506,12 @@ export function ChatPane({
                   key={item.title}
                   type="button"
                   onClick={() => onSendPrompt(item.cmd, [])}
-                  className="group flex flex-col rounded-lg border border-white/[0.06] bg-[#0F0F13] px-3.5 py-2.5 text-left transition hover:border-white/[0.14] hover:bg-[#14141A]"
+                  className="group flex flex-col rounded-lg border border-sky-400/[0.14] bg-[#0B172E]/90 px-3.5 py-2.5 text-left transition hover:border-sky-400/40 hover:bg-[#102242]"
                 >
-                  <span className="text-xs font-medium text-zinc-200 group-hover:text-zinc-100">
+                  <span className="text-xs font-medium text-sky-100 group-hover:text-white">
                     {item.title}
                   </span>
-                  <span className="mt-0.5 text-[11px] text-zinc-500">{item.sub}</span>
+                  <span className="mt-0.5 text-[11px] text-slate-400">{item.sub}</span>
                 </button>
               ))}
             </div>
@@ -523,10 +523,10 @@ export function ChatPane({
                 return (
                   <div
                     key={turn.id}
-                    className={`rounded-xl border border-white/[0.08] bg-[#131317] px-4 py-3 ${textSizeClass} text-zinc-100`}
+                    className={`rounded-xl border border-sky-400/[0.2] bg-gradient-to-r from-[#0E203F] to-[#0B1933] px-4 py-3 ${textSizeClass} text-sky-50 shadow-xs`}
                   >
                     <div className="flex items-start gap-2.5">
-                      <span className="mt-0.5 select-none font-mono text-xs text-cyan-400">
+                      <span className="mt-0.5 select-none font-mono text-xs text-sky-400">
                         &gt;
                       </span>
                       <div className="min-w-0 flex-1 whitespace-pre-wrap break-words leading-6">
@@ -554,19 +554,19 @@ export function ChatPane({
                 return (
                   <div
                     key={turn.id}
-                    className="rounded-xl border border-white/[0.07] bg-[#0E0E12] p-3.5 text-xs text-zinc-300"
+                    className="rounded-xl border border-sky-400/[0.16] bg-[#0B172E]/95 p-3.5 text-xs text-slate-200"
                   >
                     <div className="mb-2 flex items-center justify-between">
-                      <div className="flex items-center gap-2 font-medium text-zinc-200">
-                        <Terminal className="h-3.5 w-3.5 text-cyan-400" />
+                      <div className="flex items-center gap-2 font-medium text-sky-100">
+                        <Terminal className="h-3.5 w-3.5 text-sky-400" />
                         <span>{cmd?.title || "System"}</span>
                       </div>
                       {cmd && (
                         <span
                           className={`rounded px-1.5 py-0.5 font-mono text-[10px] ${
                             cmd.ok
-                              ? "bg-emerald-500/12 text-emerald-300"
-                              : "bg-rose-500/12 text-rose-300"
+                              ? "bg-sky-500/20 text-sky-200 ring-1 ring-inset ring-sky-400/25"
+                              : "bg-rose-500/15 text-rose-300"
                           }`}
                         >
                           {cmd.command}
@@ -578,39 +578,39 @@ export function ChatPane({
                       <div className="text-rose-300">{turn.error}</div>
                     ) : (
                       turn.content && (
-                        <div className="text-zinc-300">{renderFormattedText(turn.content)}</div>
+                        <div className="text-slate-200">{renderFormattedText(turn.content)}</div>
                       )
                     )}
 
                     {cmd?.code && (
-                      <pre className="mt-2 max-h-60 overflow-auto rounded-lg border border-white/[0.06] bg-[#09090B] p-3 font-mono text-[11px] text-zinc-200">
+                      <pre className="mt-2 max-h-60 overflow-auto rounded-lg border border-sky-400/[0.14] bg-[#060E1F] p-3 font-mono text-[11px] text-sky-100">
                         {cmd.code}
                       </pre>
                     )}
 
                     {cmd?.kind === "table" && cmd.columns && cmd.rows && (
-                      <div className="mt-2.5 overflow-x-auto rounded-lg border border-white/[0.07]">
+                      <div className="mt-2.5 overflow-x-auto rounded-lg border border-sky-400/[0.14]">
                         <table className="w-full border-collapse text-left text-[11.5px]">
-                          <thead className="bg-[#09090B] text-zinc-400">
+                          <thead className="bg-[#060E1F] text-sky-300/80">
                             <tr>
                               {cmd.columns.map((col) => (
                                 <th
                                   key={col}
-                                  className="border-b border-white/[0.06] px-3 py-1.5 font-medium"
+                                  className="border-b border-sky-400/[0.12] px-3 py-1.5 font-medium"
                                 >
                                   {col}
                                 </th>
                               ))}
                             </tr>
                           </thead>
-                          <tbody className="divide-y divide-white/[0.05]">
+                          <tbody className="divide-y divide-sky-400/[0.08]">
                             {cmd.rows.map((row, rIdx) => (
-                              <tr key={rIdx} className="hover:bg-white/[0.02]">
+                              <tr key={rIdx} className="hover:bg-sky-400/[0.05]">
                                 {row.map((cell, cIdx) => (
                                   <td
                                     key={cIdx}
                                     className={`px-3 py-1.5 ${
-                                      cIdx === 0 ? "font-mono text-cyan-300" : "text-zinc-300"
+                                      cIdx === 0 ? "font-mono text-sky-300" : "text-slate-200"
                                     }`}
                                   >
                                     {cell}
@@ -630,7 +630,7 @@ export function ChatPane({
                             key={f}
                             type="button"
                             onClick={() => onSelectFile(f)}
-                            className="rounded border border-white/[0.07] bg-[#09090B] px-2 py-1 font-mono text-[11px] text-zinc-300 hover:border-cyan-500/40 hover:text-cyan-200"
+                            className="rounded border border-sky-400/[0.15] bg-[#060E1F] px-2 py-1 font-mono text-[11px] text-slate-200 hover:border-sky-400/45 hover:text-sky-100"
                           >
                             {f}
                           </button>
@@ -645,12 +645,12 @@ export function ChatPane({
                             key={i}
                             type="button"
                             onClick={() => onSelectFile(h.path)}
-                            className="flex w-full items-center justify-between rounded border border-white/[0.07] bg-[#09090B] px-2.5 py-1.5 text-left hover:border-cyan-500/40"
+                            className="flex w-full items-center justify-between rounded border border-sky-400/[0.15] bg-[#060E1F] px-2.5 py-1.5 text-left hover:border-sky-400/45"
                           >
-                            <span className="font-mono text-[11px] text-cyan-300">
+                            <span className="font-mono text-[11px] text-sky-300">
                               {h.location}
                             </span>
-                            <span className="truncate pl-3 text-[11px] text-zinc-400">
+                            <span className="truncate pl-3 text-[11px] text-slate-400">
                               {h.symbol}
                             </span>
                           </button>
@@ -792,11 +792,11 @@ export function ChatPane({
 
       {/* Floating Prompt Composer Dock */}
       <div className="relative shrink-0 px-6 pb-4 pt-2">
-        <div className="relative mx-auto max-w-[760px]">
+        <div className="relative mx-auto max-w-[820px]">
           {/* `@file` Mention Autocomplete Popover */}
           {mentionMatch && (
-            <div className="absolute bottom-full left-0 right-0 z-30 mb-2 max-w-md overflow-hidden rounded-xl border border-white/[0.1] bg-[#111115] shadow-2xl">
-              <div className="border-b border-white/[0.06] px-3 py-1.5 font-mono text-[10px] text-zinc-500">
+            <div className="absolute bottom-full left-0 right-0 z-30 mb-2 max-w-md overflow-hidden rounded-xl border border-sky-400/25 bg-[#0B172E] shadow-2xl">
+              <div className="border-b border-sky-400/[0.12] px-3 py-1.5 font-mono text-[10px] text-sky-300/70">
                 ATTACH @FILE · ↑↓ · ENTER / TAB
               </div>
               <div className="max-h-56 overflow-y-auto p-1">
@@ -807,11 +807,11 @@ export function ChatPane({
                     onClick={() => applyMentionFile(filePath)}
                     className={`flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs transition ${
                       idx === mentionIndex
-                        ? "bg-white/[0.08] text-zinc-100"
-                        : "text-zinc-400 hover:bg-white/[0.04]"
+                        ? "bg-sky-500/[0.2] text-sky-50"
+                        : "text-slate-300 hover:bg-sky-400/[0.08]"
                     }`}
                   >
-                    <FileCode2 className="h-3.5 w-3.5 shrink-0 text-cyan-400/90" />
+                    <FileCode2 className="h-3.5 w-3.5 shrink-0 text-sky-400" />
                     <span className="truncate font-mono text-[11.5px]">{filePath}</span>
                   </button>
                 ))}
@@ -821,8 +821,8 @@ export function ChatPane({
 
           {/* `/` Slash Command Picker Popover */}
           {slashSuggestions.length > 0 && (
-            <div className="absolute bottom-full left-0 right-0 z-30 mb-2 max-w-md overflow-hidden rounded-xl border border-white/[0.1] bg-[#111115] shadow-2xl">
-              <div className="border-b border-white/[0.06] px-3 py-1.5 font-mono text-[10px] text-zinc-500">
+            <div className="absolute bottom-full left-0 right-0 z-30 mb-2 max-w-md overflow-hidden rounded-xl border border-sky-400/25 bg-[#0B172E] shadow-2xl">
+              <div className="border-b border-sky-400/[0.12] px-3 py-1.5 font-mono text-[10px] text-sky-300/70">
                 COMMANDS · ↑↓ · ENTER
               </div>
               <div className="max-h-56 overflow-y-auto p-1">
@@ -833,19 +833,19 @@ export function ChatPane({
                     onClick={() => applySlashCommand(cmd, true)}
                     className={`flex w-full items-center justify-between gap-3 rounded-lg px-2.5 py-1.5 text-left text-xs transition ${
                       idx === slashIndex
-                        ? "bg-white/[0.08] text-zinc-100"
-                        : "text-zinc-400 hover:bg-white/[0.04]"
+                        ? "bg-sky-500/[0.2] text-sky-50"
+                        : "text-slate-300 hover:bg-sky-400/[0.08]"
                     }`}
                   >
                     <div className="flex min-w-0 items-center gap-2">
-                      <span className="font-mono font-medium text-cyan-300">
+                      <span className="font-mono font-medium text-sky-300">
                         {cmd.name}
                       </span>
-                      <span className="truncate text-[11.5px] text-zinc-400">
+                      <span className="truncate text-[11.5px] text-slate-300">
                         {cmd.desc}
                       </span>
                     </div>
-                    <span className="shrink-0 font-mono text-[10px] text-zinc-600">
+                    <span className="shrink-0 font-mono text-[10px] text-slate-400">
                       {cmd.usage}
                     </span>
                   </button>
@@ -854,7 +854,7 @@ export function ChatPane({
             </div>
           )}
 
-          <div className="rounded-xl border border-white/[0.09] bg-[#131317] p-2.5 shadow-[0_8px_30px_rgba(0,0,0,0.45)] transition focus-within:border-white/[0.2]">
+          <div className="rounded-xl border border-sky-400/[0.22] bg-[#0D1B34]/95 p-2.5 shadow-[0_12px_36px_rgba(2,8,23,0.65),0_0_24px_rgba(14,165,233,0.09)] transition focus-within:border-sky-400/50 focus-within:shadow-[0_12px_36px_rgba(2,8,23,0.7),0_0_28px_rgba(56,189,248,0.18)]">
             {attachedImages.length > 0 && (
               <div className="mb-2 flex flex-wrap gap-1.5 px-1">
                 {attachedImages.map((img, i) => (
@@ -980,8 +980,8 @@ export function ChatPane({
               className="w-full resize-none bg-transparent px-1.5 text-[13.5px] leading-6 text-zinc-100 placeholder:text-zinc-500 focus:outline-none"
             />
 
-            <div className="mt-2 flex flex-wrap items-center justify-between gap-2 pt-2 text-xs">
-              <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-1.5 pt-2 text-xs">
+              <div className="flex min-w-0 flex-wrap items-center gap-1.5">
                 <input
                   ref={fileInputRef}
                   type="file"
@@ -994,7 +994,7 @@ export function ChatPane({
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
                   title="Attach image"
-                  className="flex h-8 w-8 items-center justify-center rounded-lg border border-white/[0.06] bg-[#09090B] text-zinc-400 transition hover:border-white/[0.15] hover:text-zinc-100"
+                  className="flex h-8 w-8 items-center justify-center rounded-lg border border-sky-400/[0.16] bg-[#060E1F] text-sky-300/80 transition hover:border-sky-400/45 hover:text-sky-100"
                 >
                   <ImagePlus className="h-4 w-4" />
                 </button>
@@ -1006,7 +1006,7 @@ export function ChatPane({
                     textareaRef.current?.focus();
                   }}
                   title="Slash commands"
-                  className="flex h-8 w-8 items-center justify-center rounded-lg border border-white/[0.06] bg-[#09090B] font-mono text-xs font-medium text-zinc-400 transition hover:border-white/[0.15] hover:text-zinc-100"
+                  className="flex h-8 w-8 items-center justify-center rounded-lg border border-sky-400/[0.16] bg-[#060E1F] font-mono text-xs font-medium text-sky-300/80 transition hover:border-sky-400/45 hover:text-sky-100"
                 >
                   /
                 </button>
@@ -1027,11 +1027,11 @@ export function ChatPane({
                       ? "Pure Chat Mode (no folder access) — click switch for Agent mode"
                       : "Agent Mode (workspace access) — click switch for Pure Chat mode"
                   }
-                  className="flex h-8 items-center gap-2 rounded-lg border border-white/[0.08] bg-[#09090B] px-2.5 text-xs transition hover:border-white/[0.16]"
+                  className="flex h-8 items-center gap-2 rounded-lg border border-sky-400/[0.18] bg-[#060E1F] px-2.5 text-xs transition hover:border-sky-400/45"
                 >
                   <span
                     className={`font-medium transition ${
-                      state?.mode !== "chat" ? "text-zinc-100" : "text-zinc-500"
+                      state?.mode !== "chat" ? "text-sky-100" : "text-slate-500"
                     }`}
                   >
                     Agent
@@ -1039,21 +1039,21 @@ export function ChatPane({
                   <span
                     className={`relative inline-flex h-4 w-8 shrink-0 items-center rounded-full border transition-colors ${
                       state?.mode === "chat"
-                        ? "border-cyan-400/50 bg-cyan-500/25"
-                        : "border-white/[0.14] bg-[#1C1C24]"
+                        ? "border-cyan-400/60 bg-cyan-500/30"
+                        : "border-sky-400/35 bg-blue-900/60"
                     }`}
                   >
                     <span
                       className={`inline-block h-3 w-3 transform rounded-full shadow-sm transition-transform ${
                         state?.mode === "chat"
                           ? "translate-x-[17px] bg-cyan-300"
-                          : "translate-x-[2px] bg-zinc-200"
+                          : "translate-x-[2px] bg-sky-300"
                       }`}
                     />
                   </span>
                   <span
                     className={`font-medium transition ${
-                      state?.mode === "chat" ? "text-cyan-300" : "text-zinc-500"
+                      state?.mode === "chat" ? "text-cyan-300" : "text-slate-500"
                     }`}
                   >
                     Chat
@@ -1061,36 +1061,36 @@ export function ChatPane({
                 </button>
 
                 {/* Inline Active Model Selector */}
-                <label className="flex h-8 items-center gap-1.5 rounded-lg border border-white/[0.08] bg-[#09090B] px-2.5 text-xs text-zinc-200 transition hover:border-white/[0.16]">
-                  <Cpu className="h-3.5 w-3.5 shrink-0 text-cyan-400" />
+                <label className="flex h-8 min-w-0 items-center gap-1.5 rounded-lg border border-sky-400/[0.18] bg-[#060E1F] px-2 text-xs text-sky-100 transition hover:border-sky-400/45">
+                  <Cpu className="h-3.5 w-3.5 shrink-0 text-sky-400" />
                   <select
                     aria-label="Active Model"
                     value={state?.model || ""}
                     onChange={(e) => void onUpdateSettings({ model: e.target.value })}
-                    className="max-w-[245px] cursor-pointer bg-transparent font-mono text-xs text-zinc-200 focus:outline-none"
+                    className="max-w-[205px] cursor-pointer truncate bg-transparent font-mono text-xs text-sky-100 focus:outline-none"
                   >
                     {modelOptions.localOnline.length > 0 && (
-                      <optgroup label="Local (Online)" className="bg-[#111115]">
+                      <optgroup label="Local (Online)" className="bg-[#0B172E]">
                         {modelOptions.localOnline.map((m) => (
-                          <option key={m.id} value={m.id} className="bg-[#111115]">
+                          <option key={m.id} value={m.id} className="bg-[#0B172E]">
                             {m.label}
                           </option>
                         ))}
                       </optgroup>
                     )}
                     {modelOptions.customSaved.length > 0 && (
-                      <optgroup label="Saved Custom" className="bg-[#111115]">
+                      <optgroup label="Saved Custom" className="bg-[#0B172E]">
                         {modelOptions.customSaved.map((id) => (
-                          <option key={id} value={id} className="bg-[#111115]">
+                          <option key={id} value={id} className="bg-[#0B172E]">
                             {id}
                           </option>
                         ))}
                       </optgroup>
                     )}
                     {modelOptions.cloudRecommended.length > 0 && (
-                      <optgroup label="Cloud" className="bg-[#111115]">
+                      <optgroup label="Cloud" className="bg-[#0B172E]">
                         {modelOptions.cloudRecommended.map((m) => (
-                          <option key={m.id} value={m.id} className="bg-[#111115]">
+                          <option key={m.id} value={m.id} className="bg-[#0B172E]">
                             {m.id}
                           </option>
                         ))}
@@ -1102,13 +1102,13 @@ export function ChatPane({
                 {/* Inline Thinking Effort Selector */}
                 <label
                   title="Reasoning / thinking effort (MyQwenEngine Qwen4, OpenAI, Gemini, Claude, OpenRouter)"
-                  className="flex h-8 items-center gap-1.5 rounded-lg border border-white/[0.08] bg-[#09090B] px-2.5 text-xs text-zinc-200 transition hover:border-white/[0.16]"
+                  className="flex h-8 items-center gap-1.5 rounded-lg border border-sky-400/[0.18] bg-[#060E1F] px-2 text-xs text-sky-100 transition hover:border-sky-400/45"
                 >
                   <Brain
                     className={`h-3.5 w-3.5 shrink-0 ${
                       (state?.reasoning_effort || "off") !== "off"
                         ? "text-amber-400"
-                        : "text-zinc-500"
+                        : "text-sky-400/70"
                     }`}
                   />
                   <select
@@ -1117,21 +1117,21 @@ export function ChatPane({
                     onChange={(e) =>
                       void onUpdateSettings({ reasoning_effort: e.target.value })
                     }
-                    className="cursor-pointer bg-transparent font-mono text-xs text-zinc-200 focus:outline-none"
+                    className="cursor-pointer bg-transparent font-mono text-xs text-sky-100 focus:outline-none"
                   >
-                    <option value="off" className="bg-[#111115]">
+                    <option value="off" className="bg-[#0B172E]">
                       Think: Off
                     </option>
-                    <option value="low" className="bg-[#111115]">
+                    <option value="low" className="bg-[#0B172E]">
                       Think: Low
                     </option>
-                    <option value="medium" className="bg-[#111115]">
+                    <option value="medium" className="bg-[#0B172E]">
                       Think: Med
                     </option>
-                    <option value="high" className="bg-[#111115]">
+                    <option value="high" className="bg-[#0B172E]">
                       Think: High
                     </option>
-                    <option value="xhigh" className="bg-[#111115]">
+                    <option value="xhigh" className="bg-[#0B172E]">
                       Think: XHigh
                     </option>
                   </select>
@@ -1166,7 +1166,7 @@ export function ChatPane({
                   aria-label="Send"
                   disabled={!input.trim() && attachedImages.length === 0}
                   onClick={handleSubmit}
-                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-zinc-100 text-zinc-950 transition hover:bg-white disabled:cursor-not-allowed disabled:bg-zinc-800 disabled:text-zinc-600"
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-b from-sky-400 to-blue-600 text-white shadow-[0_0_16px_rgba(14,165,233,0.35)] transition hover:from-sky-300 hover:to-blue-500 disabled:cursor-not-allowed disabled:bg-none disabled:bg-[#112242] disabled:text-slate-500 disabled:shadow-none"
                 >
                   <ArrowUp className="h-4 w-4" />
                 </button>

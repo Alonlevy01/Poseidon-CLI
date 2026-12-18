@@ -9,6 +9,12 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/Alonlevy01/Poseidon-CLI/actions/workflows/ci.yml">
+    <img src="https://github.com/Alonlevy01/Poseidon-CLI/actions/workflows/ci.yml/badge.svg" alt="CI Status" />
+  </a>
+  <a href="LICENSE">
+    <img src="https://img.shields.io/badge/License-MIT-38BDF8?style=flat-square" alt="MIT License" />
+  </a>
   <img src="https://img.shields.io/badge/Python-3.12%2B-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python 3.12+" />
   <img src="https://img.shields.io/badge/Desktop-Tauri%20v2%20%2B%20React%2019-22D3EE?style=flat-square&logo=tauri&logoColor=white" alt="Tauri v2 + React 19" />
   <img src="https://img.shields.io/badge/Local%20AI-MyQwenEngine%20%C2%B7%20Ollama%20%C2%B7%20LM%20Studio-10B981?style=flat-square" alt="Local AI" />
@@ -17,6 +23,10 @@
 
 <p align="center">
   Built for precision hard-surface coding workflows with <strong>zero overhead on local inference engines</strong> (such as <code>MyQwenEngine</code> Qwen4-35B-A3B), native thinking-effort streaming, hybrid BM25 + dense RRF search, deterministic zero-LLM AST call graphs, opt-in post-edit code review, atomic unified diffs, and disposable <code>--network none</code> Docker test sandboxing.
+</p>
+
+<p align="center">
+  <img src="docs/assets/poseidon-desktop.png" alt="Poseidon Desktop and Web Workbench showing file tree, AST Call Graph inspector, Agent/Chat switch, Thinking Effort selector, and Ocean Context Gauge" width="960" />
 </p>
 
 ---

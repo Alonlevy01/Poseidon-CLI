@@ -80,17 +80,17 @@ export function DiffPane({
   const parsedFiles = useMemo(() => parseUnifiedDiff(rawDiff), [rawDiff]);
 
   return (
-    <aside className="flex h-full w-[44%] min-w-[380px] max-w-[760px] shrink-0 flex-col border-l border-white/[0.07] bg-[#0D0D10]">
+    <aside className="flex h-full w-[44%] min-w-[380px] max-w-[760px] shrink-0 flex-col border-l border-sky-400/[0.14] bg-[#091326]">
       {/* Clean Tab Header */}
-      <div className="flex h-9 shrink-0 items-center justify-between border-b border-white/[0.07] px-2.5 text-xs">
+      <div className="flex h-9 shrink-0 items-center justify-between border-b border-sky-400/[0.14] px-2.5 text-xs">
         <div className="flex items-center gap-0.5">
           <button
             type="button"
             onClick={() => onChangeTab("diff")}
             className={`flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[11.5px] font-medium transition ${
               activeTab === "diff"
-                ? "bg-white/[0.08] text-zinc-100"
-                : "text-zinc-500 hover:text-zinc-300"
+                ? "bg-sky-500/[0.2] text-sky-100 ring-1 ring-inset ring-sky-400/25"
+                : "text-slate-400 hover:text-sky-100"
             }`}
           >
             <GitCompare className="h-3.5 w-3.5" />
@@ -105,8 +105,8 @@ export function DiffPane({
             onClick={() => onChangeTab("preview")}
             className={`flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[11.5px] font-medium transition ${
               activeTab === "preview"
-                ? "bg-white/[0.08] text-zinc-100"
-                : "text-zinc-500 hover:text-zinc-300"
+                ? "bg-sky-500/[0.2] text-sky-100 ring-1 ring-inset ring-sky-400/25"
+                : "text-slate-400 hover:text-sky-100"
             }`}
           >
             <FileCode2 className="h-3.5 w-3.5" />
@@ -118,8 +118,8 @@ export function DiffPane({
             onClick={() => onChangeTab("graph")}
             className={`flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[11.5px] font-medium transition ${
               activeTab === "graph"
-                ? "bg-white/[0.08] text-zinc-100"
-                : "text-zinc-500 hover:text-zinc-300"
+                ? "bg-sky-500/[0.2] text-sky-100 ring-1 ring-inset ring-sky-400/25"
+                : "text-slate-400 hover:text-sky-100"
             }`}
           >
             <GitFork className="h-3.5 w-3.5" />
@@ -134,7 +134,7 @@ export function DiffPane({
                 type="button"
                 onClick={() => setSplitView((v) => !v)}
                 title={splitView ? "Switch to Unified view" : "Switch to Side-by-Side view"}
-                className="rounded p-1 text-zinc-500 transition hover:bg-white/[0.06] hover:text-zinc-200"
+                className="rounded p-1 text-slate-400 transition hover:bg-sky-400/[0.1] hover:text-sky-100"
               >
                 {splitView ? (
                   <Rows2 className="h-3.5 w-3.5" />
@@ -147,7 +147,7 @@ export function DiffPane({
                   type="button"
                   onClick={onRefreshGitDiff}
                   title="Refresh git diff"
-                  className="rounded p-1 text-zinc-500 transition hover:bg-white/[0.06] hover:text-zinc-200"
+                  className="rounded p-1 text-slate-400 transition hover:bg-sky-400/[0.1] hover:text-sky-100"
                 >
                   <RefreshCw className="h-3.5 w-3.5" />
                 </button>
@@ -159,7 +159,7 @@ export function DiffPane({
               type="button"
               onClick={onClose}
               title="Close Inspector (Ctrl+\)"
-              className="rounded p-1 text-zinc-500 transition hover:bg-white/[0.06] hover:text-zinc-200"
+              className="rounded p-1 text-slate-400 transition hover:bg-sky-400/[0.1] hover:text-sky-100"
             >
               <X className="h-3.5 w-3.5" />
             </button>
@@ -206,7 +206,7 @@ export function DiffPane({
                 <button
                   type="button"
                   onClick={onRefreshGitDiff}
-                  className="mt-3 rounded-md border border-white/[0.08] bg-[#131317] px-3 py-1.5 text-[11.5px] text-zinc-300 transition hover:border-white/[0.16] hover:text-zinc-100"
+                  className="mt-3 rounded-md border border-sky-400/25 bg-sky-500/[0.12] px-3 py-1.5 text-[11.5px] text-sky-100 transition hover:border-sky-400/45 hover:bg-sky-500/[0.2]"
                 >
                   Load git diff
                 </button>
@@ -216,10 +216,10 @@ export function DiffPane({
                 {parsedFiles.map((file) => (
                   <div
                     key={file.filePath}
-                    className="overflow-hidden rounded-lg border border-white/[0.08] bg-[#09090B]"
+                    className="overflow-hidden rounded-lg border border-sky-400/[0.16] bg-[#060E1F]"
                   >
-                    <div className="flex items-center justify-between border-b border-white/[0.06] bg-[#131317] px-3 py-1.5 text-xs">
-                      <span className="truncate font-mono text-[11.5px] text-zinc-200">
+                    <div className="flex items-center justify-between border-b border-sky-400/[0.12] bg-[#0D1C38] px-3 py-1.5 text-xs">
+                      <span className="truncate font-mono text-[11.5px] text-sky-100">
                         {file.filePath}
                       </span>
                       <div className="flex shrink-0 items-center gap-2 font-mono text-[11px]">
@@ -234,7 +234,7 @@ export function DiffPane({
                           return (
                             <div
                               key={idx}
-                              className="border-y border-white/[0.05] bg-[#111116] px-3 py-0.5 text-[10.5px] text-zinc-400"
+                              className="border-y border-sky-400/[0.1] bg-[#0B172E] px-3 py-0.5 text-[10.5px] text-sky-300/75"
                             >
                               {row.oldText}
                             </div>
@@ -341,11 +341,11 @@ export function DiffPane({
                 <div>Select a file from the Explorer to inspect it.</div>
               </div>
             ) : (
-              <div className="overflow-hidden rounded-lg border border-white/[0.08] bg-[#09090B]">
-                <div className="flex items-center justify-between border-b border-white/[0.06] bg-[#131317] px-3 py-1.5 text-xs">
-                  <span className="truncate font-mono text-[11.5px] text-zinc-200">
+              <div className="overflow-hidden rounded-lg border border-sky-400/[0.16] bg-[#060E1F]">
+                <div className="flex items-center justify-between border-b border-sky-400/[0.12] bg-[#0D1C38] px-3 py-1.5 text-xs">
+                  <span className="truncate font-mono text-[11.5px] text-sky-100">
                     {previewFile.path}
-                    <span className="ml-2 text-zinc-500">{previewFile.lines}L</span>
+                    <span className="ml-2 text-sky-300/60">{previewFile.lines}L</span>
                   </span>
                   {previewFile.path.endsWith(".py") && (
                     <button
@@ -354,17 +354,17 @@ export function DiffPane({
                         onInspectCallGraph({ path: previewFile.path });
                         onChangeTab("graph");
                       }}
-                      className="flex items-center gap-1 rounded border border-white/[0.09] bg-[#09090B] px-2 py-0.5 text-[11px] text-zinc-300 transition hover:border-cyan-400/40 hover:text-cyan-200"
+                      className="flex items-center gap-1 rounded border border-sky-400/25 bg-sky-500/[0.12] px-2 py-0.5 text-[11px] text-sky-100 transition hover:border-sky-400/50 hover:bg-sky-500/[0.22]"
                     >
-                      <GitFork className="h-3 w-3 text-cyan-400" />
+                      <GitFork className="h-3 w-3 text-sky-300" />
                       <span>Graph</span>
                     </button>
                   )}
                 </div>
                 <div className="overflow-x-auto py-2 font-mono text-[11.5px] leading-5">
                   {previewFile.content.split("\n").map((line, i) => (
-                    <div key={i} className="flex px-2 hover:bg-white/[0.03]">
-                      <span className="w-9 shrink-0 select-none pr-3 text-right text-[10px] text-zinc-600">
+                    <div key={i} className="flex px-2 hover:bg-sky-400/[0.06]">
+                      <span className="w-9 shrink-0 select-none pr-3 text-right text-[10px] text-slate-500">
                         {i + 1}
                       </span>
                       <span className="whitespace-pre">
@@ -391,18 +391,18 @@ export function DiffPane({
               className="flex gap-1.5"
             >
               <div className="relative flex-1">
-                <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-zinc-500" />
+                <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-sky-400/70" />
                 <input
                   type="text"
                   value={symbolQuery}
                   onChange={(e) => setSymbolQuery(e.target.value)}
                   placeholder="Symbol or .py path..."
-                  className="w-full rounded-lg border border-white/[0.08] bg-[#09090B] py-1.5 pl-8 pr-3 font-mono text-xs text-zinc-200 placeholder:text-zinc-600 focus:border-white/[0.18] focus:outline-none"
+                  className="w-full rounded-lg border border-sky-400/[0.16] bg-[#060E1F] py-1.5 pl-8 pr-3 font-mono text-xs text-sky-50 placeholder:text-slate-500 focus:border-sky-400/50 focus:outline-none"
                 />
               </div>
               <button
                 type="submit"
-                className="rounded-lg border border-white/[0.1] bg-[#131317] px-3 py-1.5 text-xs font-medium text-zinc-200 transition hover:bg-[#1B1B22]"
+                className="rounded-lg border border-sky-400/25 bg-sky-500/[0.15] px-3 py-1.5 text-xs font-medium text-sky-100 transition hover:border-sky-400/45 hover:bg-sky-500/[0.24]"
               >
                 Analyze
               </button>
@@ -411,7 +411,7 @@ export function DiffPane({
             {callGraph ? (
               <CallGraphCard graph={callGraph} onSelectFile={onSelectFile} />
             ) : (
-              <div className="rounded-lg border border-white/[0.06] bg-[#111115] p-5 text-center text-xs text-zinc-500">
+              <div className="rounded-lg border border-sky-400/[0.14] bg-[#0B172E] p-5 text-center text-xs text-slate-400">
                 Run a deterministic zero-LLM AST call-graph lookup for any Python symbol or file.
               </div>
             )}
