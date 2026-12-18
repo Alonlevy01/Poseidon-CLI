@@ -12,10 +12,13 @@ from typing import Any, Protocol
 from pydantic import BaseModel, Field
 
 from poseidon.context.compactor import DEFAULT_AUTO_COMPACT_TOKENS, auto_compact_messages
+from poseidon.core.budget import BudgetExceededError, SharedCallBudget
+from poseidon.core.reviewer import ReviewReport, review_workspace_changes
 from poseidon.llm.openrouter import ChatResponse, TokenUsage
 from poseidon.observability.respan import PoseidonTracer
 from poseidon.sandbox.docker_runner import TestRunner, TestRunResult
 from poseidon.tools.registry import ToolExecutionResult, ToolRegistry, ToolSessionState
+from poseidon.workspace import WorkspaceGuard
 
 AGENT_SYSTEM_PROMPT = """You are Poseidon-CLI, a precise Python coding agent inside a sandbox.
 
@@ -99,6 +102,7 @@ class AgentRunResult(BaseModel):
     usage: TokenUsage
     elapsed_seconds: float
     traced_to_respan: bool = False
+    review_report: ReviewReport | None = None
 
 
 def _merge_usage(usages: list[TokenUsage]) -> TokenUsage:
@@ -124,6 +128,8 @@ PARALLEL_SAFE_TOOLS: frozenset[str] = frozenset(
         "read_lines",
         "search_text",
         "semantic_search",
+        "hybrid_search",
+        "call_graph",
         "get_symbols",
         "git_status",
         "git_diff",
@@ -150,6 +156,8 @@ def run_agent_loop(
     system_prompt: str = AGENT_SYSTEM_PROMPT,
     user_images: list[dict[str, str]] | None = None,
     auto_compact_tokens: int = DEFAULT_AUTO_COMPACT_TOKENS,
+    shared_budget: SharedCallBudget | None = None,
+    enable_reviewer: bool = False,
 ) -> AgentRunResult:
     """Run the tool-calling loop with call limits, test verification, and Respan tracing."""
     if max_calls < 1:
@@ -261,6 +269,14 @@ def run_agent_loop(
             }
 
         while calls_made < call_limit:
+            if shared_budget is not None:
+                try:
+                    shared_budget.reserve(owner="agent_loop", purpose=f"turn_{calls_made + 1}")
+                except BudgetExceededError as exc:
+                    stop_reason = f"reached shared model-call budget ({shared_budget.used_calls}/{shared_budget.max_calls})"
+                    if not final_text:
+                        final_text = str(exc)
+                    break
             calls_made += 1
             if on_model_call is not None:
                 on_model_call(calls_made, call_limit)
@@ -496,6 +512,17 @@ def run_agent_loop(
             else:
                 edit_verified = False
 
+        review_report: ReviewReport | None = None
+        if enable_reviewer and modified_files and workspace_root is not None:
+            review_report = review_workspace_changes(
+                client=client,
+                model=resolved_model,
+                workspace=WorkspaceGuard(workspace_root),
+                modified_files=modified_files,
+                user_prompt=request,
+                shared_budget=shared_budget,
+            )
+
         run_result = AgentRunResult(
             final_response=final_text,
             model=resolved_model,
@@ -510,6 +537,7 @@ def run_agent_loop(
             usage=_merge_usage(usages),
             elapsed_seconds=time.perf_counter() - started,
             traced_to_respan=active_tracer.enabled,
+            review_report=review_report,
         )
         result_holder.append(run_result)
         return run_result.model_dump()

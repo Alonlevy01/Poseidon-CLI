@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 import json
+import math
+import re
 import time
+from collections import Counter
 from pathlib import Path
 from typing import Any, Protocol
 
@@ -70,6 +73,7 @@ class IndexedChunk(BaseModel):
     start_line: int
     end_line: int
     embedding: list[float]
+    text: str = ""
 
     @property
     def qualified_id(self) -> str:
@@ -136,6 +140,73 @@ def _normalize(vector: list[float]) -> list[float]:
     if norm > 0.0:
         arr = arr / norm
     return arr.tolist()
+
+
+_IDENT_RE = re.compile(r"[A-Za-z0-9_]+")
+_CAMEL_SPLIT_RE = re.compile(r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])")
+
+
+def tokenize_code(text: str) -> list[str]:
+    """Code-aware tokenizer preserving full identifiers AND splitting snake_case/camelCase."""
+    tokens: list[str] = []
+    for raw in _IDENT_RE.findall(text):
+        lower_full = raw.lower()
+        tokens.append(lower_full)
+        # Also emit sub-parts for snake_case and camelCase identifiers
+        parts: list[str] = []
+        for under_part in raw.split("_"):
+            if not under_part:
+                continue
+            for camel_part in _CAMEL_SPLIT_RE.split(under_part):
+                if camel_part:
+                    parts.append(camel_part.lower())
+        if len(parts) > 1:
+            tokens.extend(parts)
+    return tokens
+
+
+class HybridHit(BaseModel):
+    """Single hybrid BM25 + Dense RRF search match."""
+
+    path: str
+    symbol: str
+    kind: str
+    start_line: int
+    end_line: int
+    rrf_score: float
+    dense_score: float
+    bm25_score: float
+
+    @property
+    def qualified_id(self) -> str:
+        return f"{self.path}::{self.symbol}"
+
+
+class HybridSearchResult(BaseModel):
+    """Structured result of a Hybrid BM25 + Dense RRF code search."""
+
+    query: str
+    model_name: str
+    hits: list[HybridHit] = Field(default_factory=list)
+    lookup_ms: float = 0.0
+    sync_stats: IndexSyncStats
+
+    def format_for_model(self) -> str:
+        """Format hybrid RRF matches with exact path + line ranges for read_lines."""
+        if not self.hits:
+            return f"No hybrid code matches found for: {self.query!r}"
+        lines = [
+            f"Hybrid BM25+Dense RRF search ({self.model_name}, lookup {self.lookup_ms:.1f}ms) "
+            f"for {self.query!r}:"
+        ]
+        for idx, hit in enumerate(self.hits, start=1):
+            lines.append(
+                f"  {idx}. {hit.path}:{hit.start_line}-{hit.end_line} "
+                f"({hit.kind} {hit.symbol}, rrf={hit.rrf_score:.4f}, "
+                f"dense={hit.dense_score:.3f}, bm25={hit.bm25_score:.2f})"
+            )
+        lines.append("Tip: call read_lines(path, start_line, end_line) to inspect matching code.")
+        return "\n".join(lines)
 
 
 class SemanticCodeIndex:
@@ -234,6 +305,7 @@ class SemanticCodeIndex:
                             start_line=chunk.start_line,
                             end_line=chunk.end_line,
                             embedding=_normalize(vec),
+                            text=chunk.to_embedding_text()[:2000],
                         )
                     )
 
@@ -311,6 +383,128 @@ class SemanticCodeIndex:
         lookup_ms = (time.perf_counter() - lookup_started) * 1000.0
 
         return SemanticSearchResult(
+            query=cleaned,
+            model_name=self._provider.model_name,
+            hits=hits,
+            lookup_ms=lookup_ms,
+            sync_stats=sync_stats,
+        )
+
+    def _chunk_lexical_text(self, chunk: IndexedChunk) -> str:
+        """Return cached chunk text, falling back to reading workspace lines for legacy caches."""
+        if chunk.text:
+            return chunk.text
+        try:
+            sliced, _, _ = self._workspace.read_lines(
+                chunk.path,
+                start_line=chunk.start_line,
+                end_line=chunk.end_line,
+            )
+            body = "\n".join(line for _, line in sliced)
+            return f"{chunk.path} {chunk.symbol} {chunk.kind}\n{body}"
+        except OSError:
+            return f"{chunk.path} {chunk.symbol} {chunk.kind}"
+
+    def hybrid_search(
+        self,
+        query: str,
+        *,
+        top_k: int = 5,
+        auto_sync: bool = True,
+        exclude_tests: bool = False,
+        rrf_k: int = 60,
+        bm25_k1: float = 1.5,
+        bm25_b: float = 0.75,
+    ) -> HybridSearchResult:
+        """Fuse dense vector cosine rank + code-aware BM25 rank via Reciprocal Rank Fusion."""
+        cleaned = query.strip()
+        if not cleaned:
+            raise ValueError("Hybrid search query cannot be empty.")
+
+        sync_stats = self.sync() if auto_sync else IndexSyncStats(
+            model_name=self._provider.model_name,
+            total_files=len(self._file_hashes),
+            total_chunks=len(self._chunks),
+            cache_hit=True,
+            elapsed_ms=0.0,
+        )
+
+        lookup_started = time.perf_counter()
+
+        def _is_test(path_str: str) -> bool:
+            p = Path(path_str)
+            return p.name.startswith("test_") or "tests" in p.parts
+
+        candidates = [
+            c for c in self._chunks if not (exclude_tests and _is_test(c.path))
+        ]
+        if not candidates:
+            return HybridSearchResult(
+                query=cleaned,
+                model_name=self._provider.model_name,
+                hits=[],
+                lookup_ms=(time.perf_counter() - lookup_started) * 1000.0,
+                sync_stats=sync_stats,
+            )
+
+        # 1. Dense cosine similarity ranking
+        query_vec = np.asarray(_normalize(self._provider.embed([cleaned])[0]), dtype=np.float32)
+        matrix = np.asarray([c.embedding for c in candidates], dtype=np.float32)
+        dense_scores = matrix @ query_vec
+        dense_order = np.argsort(dense_scores)[::-1]
+        dense_ranks = {int(idx): rank + 1 for rank, idx in enumerate(dense_order)}
+
+        # 2. Code-aware BM25 lexical ranking
+        doc_tokens = [tokenize_code(self._chunk_lexical_text(c)) for c in candidates]
+        n_docs = len(doc_tokens)
+        avgdl = sum(len(t) for t in doc_tokens) / max(n_docs, 1)
+        df: Counter[str] = Counter()
+        for toks in doc_tokens:
+            for term in set(toks):
+                df[term] += 1
+
+        q_terms = tokenize_code(cleaned)
+        bm25_scores = np.zeros(n_docs, dtype=np.float64)
+        for idx, toks in enumerate(doc_tokens):
+            tf = Counter(toks)
+            dl = len(toks)
+            score = 0.0
+            for term in q_terms:
+                if term not in tf:
+                    continue
+                n_qi = df[term]
+                idf = math.log((n_docs - n_qi + 0.5) / (n_qi + 0.5) + 1.0)
+                f = tf[term]
+                score += idf * (f * (bm25_k1 + 1.0)) / (
+                    f + bm25_k1 * (1.0 - bm25_b + bm25_b * (dl / max(avgdl, 1.0)))
+                )
+            bm25_scores[idx] = score
+
+        bm25_order = np.argsort(bm25_scores)[::-1]
+        bm25_ranks = {int(idx): rank + 1 for rank, idx in enumerate(bm25_order)}
+
+        # 3. Reciprocal Rank Fusion
+        fused: list[tuple[float, int]] = []
+        for idx in range(n_docs):
+            rrf = (1.0 / (rrf_k + dense_ranks[idx])) + (1.0 / (rrf_k + bm25_ranks[idx]))
+            fused.append((rrf, idx))
+        fused.sort(key=lambda pair: pair[0], reverse=True)
+
+        hits = [
+            HybridHit(
+                path=candidates[idx].path,
+                symbol=candidates[idx].symbol,
+                kind=candidates[idx].kind,
+                start_line=candidates[idx].start_line,
+                end_line=candidates[idx].end_line,
+                rrf_score=float(rrf),
+                dense_score=float(dense_scores[idx]),
+                bm25_score=float(bm25_scores[idx]),
+            )
+            for rrf, idx in fused[: max(1, top_k)]
+        ]
+        lookup_ms = (time.perf_counter() - lookup_started) * 1000.0
+        return HybridSearchResult(
             query=cleaned,
             model_name=self._provider.model_name,
             hits=hits,

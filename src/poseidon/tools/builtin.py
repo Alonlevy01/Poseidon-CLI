@@ -7,6 +7,8 @@ from pathlib import Path
 from typing import Any
 
 from poseidon.context.checkpoints import WorkspaceCheckpointManager
+from poseidon.core.budget import SharedCallBudget
+from poseidon.indexing.call_graph import build_workspace_call_graph
 from poseidon.indexing.semantic_index import SemanticCodeIndex
 from poseidon.indexing.symbols import extract_file_symbols, format_symbols_outline
 from poseidon.patching.python_preflight import check_python_source
@@ -688,6 +690,59 @@ def register_core_tools(
             )
         )
 
+        def handle_hybrid_search(args: dict[str, Any]) -> ToolExecutionResult:
+            query = str(args["query"])
+            top_k = int(args.get("top_k", 5))
+            exclude_tests = bool(args.get("exclude_tests", False))
+            res = semantic_index.hybrid_search(
+                query,
+                top_k=max(1, min(top_k, 10)),
+                auto_sync=True,
+                exclude_tests=exclude_tests,
+            )
+            return ToolExecutionResult(
+                tool_name="hybrid_search",
+                ok=True,
+                output=res.format_for_model(),
+                summary=(
+                    f"{len(res.hits)} hybrid match(es) for {res.query!r} "
+                    f"({res.lookup_ms:.1f}ms)"
+                ),
+            )
+
+        registry.register(
+            ToolDefinition(
+                name="hybrid_search",
+                description=(
+                    "Unified Hybrid BM25 + Dense RRF code search. Combines exact code-aware "
+                    "identifier matching (snake_case/camelCase) with local semantic embeddings "
+                    "in one ranked lookup. Prefer this when searching for mixed concepts + symbols."
+                ),
+                parameters={
+                    "type": "object",
+                    "properties": {
+                        "query": {
+                            "type": "string",
+                            "description": "Symbol name, code concept, or mixed query.",
+                        },
+                        "top_k": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 10,
+                            "description": "Number of top ranked matches (default 5).",
+                        },
+                        "exclude_tests": {
+                            "type": "boolean",
+                            "description": "Exclude test files from results (default false).",
+                        },
+                    },
+                    "required": ["query"],
+                    "additionalProperties": False,
+                },
+                handler=handle_hybrid_search,
+            )
+        )
+
     if enable_git_tools:
         from poseidon.tools.git_tools import register_git_tools
 
@@ -732,6 +787,67 @@ def register_core_tools(
                 "additionalProperties": False,
             },
             handler=handle_get_symbols,
+        )
+    )
+
+    def handle_call_graph(args: dict[str, Any]) -> ToolExecutionResult:
+        symbol = str(args.get("symbol") or "").strip()
+        rel_path = str(args.get("path") or "").strip()
+        direction = str(args.get("direction") or "both").strip().lower()
+        if not symbol and not rel_path:
+            return ToolExecutionResult(
+                tool_name="call_graph",
+                ok=False,
+                output="Error: provide either 'symbol' (e.g. 'calculate_total') or 'path' (e.g. 'ledger.py').",
+                summary="missing symbol or path",
+            )
+        graph = build_workspace_call_graph(workspace)
+        if direction == "imports" or (rel_path and not symbol):
+            out = graph.format_file_imports(rel_path)
+            summary = f"imports for {rel_path} ({graph.files_scanned} .py files, {graph.elapsed_ms:.1f}ms)"
+        else:
+            if direction not in {"callers", "callees", "both"}:
+                direction = "both"
+            out = graph.format_symbol_query(symbol, direction=direction)
+            summary = (
+                f"{len(graph.callers_of(symbol))} caller(s), "
+                f"{len(graph.callees_of(symbol))} callee(s) for {symbol!r}"
+            )
+        return ToolExecutionResult(
+            tool_name="call_graph",
+            ok=True,
+            output=out,
+            summary=summary,
+        )
+
+    registry.register(
+        ToolDefinition(
+            name="call_graph",
+            description=(
+                "Deterministic Python AST call-graph and module dependency analyzer (0 LLM calls). "
+                "Query callers/callees of a symbol or local imports/imported-by dependents of a file "
+                "before refactoring across files."
+            ),
+            parameters={
+                "type": "object",
+                "properties": {
+                    "symbol": {
+                        "type": "string",
+                        "description": "Function or method name (or 'path::symbol') to inspect.",
+                    },
+                    "path": {
+                        "type": "string",
+                        "description": "Relative .py file path to inspect local imports and reverse dependents.",
+                    },
+                    "direction": {
+                        "type": "string",
+                        "enum": ["callers", "callees", "both", "imports"],
+                        "description": "Graph query direction (default 'both').",
+                    },
+                },
+                "additionalProperties": False,
+            },
+            handler=handle_call_graph,
         )
     )
 
@@ -802,6 +918,7 @@ def register_subagent_tool(
     client: Any,
     model: str,
     semantic_index: SemanticCodeIndex | None = None,
+    shared_budget: SharedCallBudget | None = None,
 ) -> None:
     """Register the read-only `delegate_research` subagent tool for clean context isolation."""
 
@@ -844,6 +961,7 @@ def register_subagent_tool(
             workspace_root=workspace.root,
             tool_state=child_state,
             system_prompt=sub_prompt,
+            shared_budget=shared_budget,
         )
         answer = res.final_response.strip() or "(Subagent returned no summary.)"
         return ToolExecutionResult(

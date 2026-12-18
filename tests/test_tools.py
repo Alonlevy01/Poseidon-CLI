@@ -42,6 +42,7 @@ def test_registry_exports_openrouter_schemas(tmp_path: Path) -> None:
         "web_search",
         "fetch_url",
         "get_symbols",
+        "call_graph",
     ]
     assert all(s["type"] == "function" for s in schemas)
 
