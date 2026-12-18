@@ -12,6 +12,9 @@
   <a href="https://github.com/Alonlevy01/Poseidon-CLI/actions/workflows/ci.yml">
     <img src="https://github.com/Alonlevy01/Poseidon-CLI/actions/workflows/ci.yml/badge.svg" alt="CI Status" />
   </a>
+  <a href="https://github.com/Alonlevy01/Poseidon-CLI/releases/latest">
+    <img src="https://img.shields.io/github/v/release/Alonlevy01/Poseidon-CLI?style=flat-square&color=0EA5E9&label=Release" alt="Latest Release" />
+  </a>
   <a href="LICENSE">
     <img src="https://img.shields.io/badge/License-MIT-38BDF8?style=flat-square" alt="MIT License" />
   </a>
@@ -23,6 +26,16 @@
 
 <p align="center">
   Built for precision hard-surface coding workflows with <strong>zero overhead on local inference engines</strong> (such as <code>MyQwenEngine</code> Qwen4-35B-A3B), native thinking-effort streaming, hybrid BM25 + dense RRF search, deterministic zero-LLM AST call graphs, opt-in post-edit code review, atomic unified diffs, and disposable <code>--network none</code> Docker test sandboxing.
+</p>
+
+<p align="center">
+  <a href="https://github.com/Alonlevy01/Poseidon-CLI/releases/latest/download/Poseidon_0.1.0_x64-setup.exe">
+    <img src="https://img.shields.io/badge/Download%20for%20Windows-Poseidon%20v0.1.0%20(.exe)-0284C7?style=for-the-badge&logo=windows&logoColor=white" alt="Download Poseidon for Windows" />
+  </a>
+  &nbsp;
+  <a href="https://github.com/Alonlevy01/Poseidon-CLI/releases">
+    <img src="https://img.shields.io/badge/View%20Releases-Changelog%20%26%20SHA--256-0F172A?style=for-the-badge&logo=github&logoColor=white" alt="View Releases" />
+  </a>
 </p>
 
 <p align="center">
@@ -87,7 +100,7 @@ flowchart LR
 ## Key Capabilities
 
 - **Zero-Overhead Native Desktop Shell (`desktop/`):**
-  - Tauri v2 + native Windows Edge WebView2 (no bundled Chromium) with an obsidian `#09090B` UI inspired by OpenCode, Warp, and Linear.
+  - Tauri v2 + native Windows Edge WebView2 (no bundled Chromium) with a deep-ocean Poseidon blue (`#060D1A`) UI inspired by OpenCode, Warp, and Linear.
   - Spawns `python -m poseidon.web --keep-alive` strictly on `127.0.0.1` (`CREATE_NO_WINDOW`) inside a Windows Job Object (`JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`) — zero background polling against local LLM servers and guaranteed clean exit.
   - Opens to a clean **Workspace Launcher** on first run (and restores your last opened project on subsequent launches) — never exposing its own source repo by default.
 - **Agent Mode & Pure Chat Mode (`Agent ↔ Chat` Switch):**
@@ -140,8 +153,9 @@ uv run poseidon doctor
 git diff | uv run poseidon -p "Review this diff for bugs" --plan
 ```
 
-### 3. Build or Run the Native Windows Desktop App (`desktop/`)
-Prerequisites on Windows: **Node.js**, **Rust (`stable-msvc`)**, **Windows 10/11 SDK**, and **Edge WebView2 Runtime** (pre-installed on Windows 11).
+### 3. Download or Build the Native Windows Desktop App (`desktop/`)
+- **Prebuilt Installer (1-Click):** Download [`Poseidon_0.1.0_x64-setup.exe`](https://github.com/Alonlevy01/Poseidon-CLI/releases/latest/download/Poseidon_0.1.0_x64-setup.exe) (~2.8 MiB) from [GitHub Releases](https://github.com/Alonlevy01/Poseidon-CLI/releases/latest). *(Requires Python 3.12+ with `uv sync` / `pip install -e .` for the local backend.)*
+- **Build from Source:** Prerequisites on Windows: **Node.js**, **Rust (`stable-msvc`)**, **Windows 10/11 SDK**, and **Edge WebView2 Runtime** (pre-installed on Windows 11).
 
 ```powershell
 cd desktop
